@@ -10,3 +10,4 @@ MenuSpace MenuSpace.qml
 MenuCrt MenuCrt.qml
 MenuQuest MenuQuest.qml
 MenuRoom MenuRoom.qml
+MenuHh MenuHh.qml
