@@ -270,8 +270,24 @@ def themes():
             sw = [c.get(k) or c.get(alias.get(k, "")) for k in ("background", "color1", "color2", "color3", "color4", "color5", "accent")]
             sw = [x for x in sw if x]
             if len(sw) >= 4:
-                out.append({"id": d.name, "c": sw})
+                out.append({"id": d.name, "c": sw, "name": theme_name(d)})
     return out
+
+
+# Подпись плитки темы своего райса: название варианта из его json (Handheld Hollow → Hollow, Quest Classic → Classic,
+# Cozy Room Evening → Evening); у тем без такого файла — пусто (плитка покажет id без префикса райса).
+RICE_TITLES = {"handheld.json": "Handheld ", "quest.json": "Quest ", "room.json": "Cozy Room "}
+
+
+def theme_name(d):
+    for fname, prefix in RICE_TITLES.items():
+        f = d / fname
+        if f.is_file():
+            t = str(load(f, {}).get("title") or "")
+            if d.name.endswith("-custom"):
+                return "Свои цвета"
+            return t[len(prefix):] if t.startswith(prefix) else t
+    return ""
 
 
 CZP = CFG / "plugins/kamradsmeshnyavy.customizer"

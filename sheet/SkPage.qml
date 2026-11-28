@@ -119,7 +119,8 @@ Flickable {
             Text {
               anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 3
               width: parent.width - 6; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
-              text: String(th.modelData.id).replace(/^dynamic-.*/, "dynamic")
+              // название варианта (handheld-hollow → Hollow), у прочих — id без префикса райса
+              text: th.modelData.name || String(th.modelData.id).replace(/^dynamic-.*/, "dynamic").replace(new RegExp("^" + (StoreShared.lists.rice || "#") + "-"), "")
               color: Sk.ink(th.modelData.c[0])
               font.family: Sk.s("font", "monospace"); font.pixelSize: 8
             }

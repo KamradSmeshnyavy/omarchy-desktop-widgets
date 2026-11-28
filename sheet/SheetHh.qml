@@ -44,7 +44,38 @@ SkinWindow {
       }
     }
   }
-  Component.onCompleted: listProc.running = true
+  // ── обои: как сводить в четыре тона (omarchy-handheld-colors walls …) ──
+  property var walls: ({ pixel: 4, grid: 0.12, dither: 0.19, map: "tones" })
+  property string wallStatus: ""
+  Process {
+    id: wallsGet
+    command: ["omarchy-handheld-colors", "walls-get"]
+    stdout: StdioCollector { onStreamFinished: { try { w.walls = JSON.parse(text) } catch (e) {} } }
+  }
+  Process { id: wallsProc; onExited: function(code) { w.wallStatus = code === 0 ? "ОБОИ ПЕРЕСОБРАНЫ И ПОКАЗАНЫ" : "ОШИБКА СБОРКИ"; wallsGet.running = true } }
+  function resetWalls() {
+    w.wallStatus = "ПО УМОЛЧАНИЮ…"
+    wallsProc.command = ["omarchy-handheld-colors", "walls", "--reset"]
+    wallsProc.running = true
+  }
+  // строка статуса: перевёрнутая (скин handheld) или как экран (handheld-screen) — по живому bar-skin.json
+  readonly property string skinDir: Quickshell.env("HOME") + "/.config/omarchy/plugins/kamradsmeshnyavy.bar/skins/"
+  property bool barInverted: true
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/omarchy/bar-skin.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: { try { w.barInverted = String(JSON.parse(text()).background || "foreground") === "foreground" } catch (e) {} }
+  }
+  function setWall(key, v) { var d = Object.assign({}, w.walls); d[key] = v; w.walls = d }
+  function rebuildWalls() {
+    w.wallStatus = "СБОРКА ОБОЕВ…"
+    wallsProc.command = ["omarchy-handheld-colors", "walls", "--pixel", String(w.walls.pixel), "--grid", String(w.walls.grid),
+                         "--dither", String(w.walls.dither), "--map", String(w.walls.map)]
+    wallsProc.running = true
+  }
+  Component.onCompleted: { listProc.running = true; wallsGet.running = true }
   Process {
     id: applyProc
     onExited: function(code) { w.status = code === 0 ? "ПРИМЕНЕНО" : "ОШИБКА — ПРОВЕРЬТЕ ЦВЕТА" }
@@ -69,7 +100,7 @@ SkinWindow {
 
   Item {
     id: frame
-    readonly property real pageH: Math.max(page.implicitHeight + 30, w.tabs.length * 30 + 30, 560)
+    readonly property real pageH: Math.max(page.implicitHeight + 30, w.tabs.length * 30 + 30, customCol.implicitHeight + 30, 560)
     width: Math.min(w.width - 40, Math.max(1000, page.implicitWidth + w.tabsW + w.customW + 80))
     height: pageH + 70
     x: Math.round((w.width - width) / 2)
@@ -116,8 +147,9 @@ SkinWindow {
       }
       Rectangle { x: parent.width - w.customW - 8; width: 2; height: parent.height; color: hp.mid; antialiasing: false }
 
-      // свои 4 тона
+      // свои 4 тона и обои
       Column {
+        id: customCol
         x: parent.width - w.customW + 6
         width: w.customW - 6
         spacing: 10
@@ -201,6 +233,70 @@ SkinWindow {
                 readonly property string rowLabel: chip.modelData.name
                 onHit: { w.tones = chip.modelData.colors.slice(); w.invert = !!chip.modelData.invert; w.status = String(chip.modelData.name).toUpperCase() }
               }
+            }
+          }
+        }
+        // ── обои ──
+        Rectangle { width: parent.width; height: 2; color: hp.mid; antialiasing: false }
+        Text { text: "ОБОИ"; color: hp.ink; font.family: hp.title; font.pixelSize: 8 }
+        Repeater {
+          model: [["ПИКСЕЛЬ", "pixel", [[2, "2"], [3, "3"], [4, "4"], [6, "6"], [8, "8"]]],
+                  ["СЕТКА LCD", "grid", [[0, "НЕТ"], [0.06, "СЛАБ"], [0.12, "СРЕД"], [0.25, "СИЛЬН"]]],
+                  ["ДИЗЕРИНГ", "dither", [[0, "НЕТ"], [0.19, "МЯГК"], [0.33, "СРЕД"], [0.5, "СИЛЬН"]]],
+                  ["СВОДИТЬ", "map", [["tones", "ПО ЯРКОСТИ"], ["nearest", "ПО ЦВЕТУ"]]]]
+          Row {
+            id: opt
+            required property var modelData
+            spacing: 4
+            Text { width: 78; anchors.verticalCenter: parent.verticalCenter; text: opt.modelData[0]; color: hp.mid; font.family: hp.title; font.pixelSize: 6 }
+            Repeater {
+              model: opt.modelData[2]
+              Rectangle {
+                id: ch
+                required property var modelData
+                readonly property bool isCur: String(w.walls[opt.modelData[1]]) === String(modelData[0])
+                width: Math.max(28, cl.implicitWidth + 10); height: 20
+                color: isCur ? hp.ink : hit.containsMouse ? hp.soft : "transparent"
+                border.width: 1; border.color: hp.ink; antialiasing: false
+                Text { id: cl; anchors.centerIn: parent; text: ch.modelData[1]; color: ch.isCur ? hp.bg : hp.ink; font.family: hp.title; font.pixelSize: 6 }
+                SkHit { id: hit; anchors.fill: parent; kbdRadius: 0; readonly property string rowLabel: opt.modelData[0] + " " + ch.modelData[1]; onHit: w.setWall(opt.modelData[1], ch.modelData[0]) }
+              }
+            }
+          }
+        }
+        Row {
+          spacing: 8
+          Repeater {
+            model: [["ПЕРЕСОБРАТЬ ОБОИ", "rebuild"], ["ПО УМОЛЧАНИЮ", "reset"]]
+            Rectangle {
+              id: wbt
+              required property var modelData
+              width: (w.customW - 14) / 2; height: 26
+              color: wbh.containsMouse ? hp.ink : hp.bg
+              border.width: 2; border.color: hp.ink; antialiasing: false
+              Text { anchors.centerIn: parent; text: wbt.modelData[0]; color: wbh.containsMouse ? hp.bg : hp.ink; font.family: hp.title; font.pixelSize: 6 }
+              SkHit { id: wbh; anchors.fill: parent; kbdRadius: 0; readonly property string rowLabel: wbt.modelData[0]; onHit: wbt.modelData[1] === "rebuild" ? w.rebuildWalls() : w.resetWalls() }
+            }
+          }
+        }
+        Text { width: parent.width; wrapMode: Text.WordWrap; text: w.wallStatus || "ПЕРЕСБОРКА — ДЛЯ ТЕКУЩЕЙ ТЕМЫ HANDHELD; «ПРИМЕНИТЬ» СВОИ ЦВЕТА СОБИРАЕТ ОБОИ С ЭТИМИ ЖЕ НАСТРОЙКАМИ"; color: w.wallStatus ? hp.ink : hp.mid; font.family: hp.title; font.pixelSize: 6; lineHeight: 1.3 }
+
+        // ── строка статуса ──
+        Rectangle { width: parent.width; height: 2; color: hp.mid; antialiasing: false }
+        Row {
+          spacing: 4
+          Text { width: 78; anchors.verticalCenter: parent.verticalCenter; text: "СТРОКА СТАТУСА"; color: hp.mid; font.family: hp.title; font.pixelSize: 6; wrapMode: Text.WordWrap }
+          Repeater {
+            model: [["ИНВЕРСНАЯ", true, "handheld.json"], ["КАК ЭКРАН", false, "handheld-screen.json"]]
+            Rectangle {
+              id: bb
+              required property var modelData
+              readonly property bool isCur: w.barInverted === modelData[1]
+              width: 110; height: 22
+              color: isCur ? hp.ink : bbh.containsMouse ? hp.soft : "transparent"
+              border.width: 1; border.color: hp.ink; antialiasing: false
+              Text { anchors.centerIn: parent; text: bb.modelData[0]; color: bb.isCur ? hp.bg : hp.ink; font.family: hp.title; font.pixelSize: 6 }
+              SkHit { id: bbh; anchors.fill: parent; kbdRadius: 0; readonly property string rowLabel: "Строка статуса: " + bb.modelData[0]; onHit: StoreShared.act("bar", [w.skinDir + bb.modelData[2]]) }
             }
           }
         }
