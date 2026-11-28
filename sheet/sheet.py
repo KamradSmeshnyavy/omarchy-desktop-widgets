@@ -276,7 +276,7 @@ def themes():
 
 # Подпись плитки темы своего райса: название варианта из его json (Handheld Hollow → Hollow, Quest Classic → Classic,
 # Cozy Room Evening → Evening); у тем без такого файла — пусто (плитка покажет id без префикса райса).
-RICE_TITLES = {"handheld.json": "Handheld ", "quest.json": "Quest ", "room.json": "Cozy Room "}
+RICE_TITLES = {"handheld.json": "Handheld ", "quest.json": "Quest ", "room.json": "Cozy Room ", "fantasy.json": "Fantasy "}
 
 
 def theme_name(d):
