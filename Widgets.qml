@@ -668,6 +668,11 @@ Item {
     host: root
   }
 
+  // дашборд AngelOS — его «стрим» (DashAng.qml, его код)
+  DashAng {
+    host: root
+  }
+
   DashFx {
     host: root
   }
