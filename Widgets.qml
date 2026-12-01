@@ -170,7 +170,7 @@ Item {
     "handheld":  { settingsSkin: "handheld", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "handheld", powerStyle: "edge", clipboardPanel: "stock" },
     // Fantasy: Super+M — редактор спрайтов настроек (menus/MenuFx.qml), дашборд — редактор с вкладками (DashFx.qml)
     "fantasy":   { settingsSkin: "fantasy", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "fantasy", powerStyle: "edge", clipboardPanel: "stock" },
-    "angelos":   { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "drawer", powerStyle: "edge", clipboardPanel: "stock" }
+    "angelos":   { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "angelos", powerStyle: "edge", clipboardPanel: "stock" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -461,6 +461,12 @@ Item {
     if (value("overviewStyle") === "voyage") voyageToggle(overviewOpen)
   }
   onSettingsOpenChanged: {
+    // AngelOS: Super+M — его «Пуск» (хост angelOS), своей панели нет
+    if (settingsOpen && value("settingsPanel") === "angelos") {
+      settingsOpen = false
+      if (angelosHost.item) angelosHost.item.toggleStart()
+      return
+    }
     if (settingsOpen) { dashboardOpen = false; powerOpen = false; overviewOpen = false }
     settingsFlag.setText(settingsOpen ? "1\n" : "0\n")
   }
