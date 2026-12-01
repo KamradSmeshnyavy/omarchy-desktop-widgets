@@ -169,7 +169,8 @@ Item {
     // Handheld: Super+M — карманная консоль (menus/MenuHh.qml), дашборд — экран сохранений со змейкой (DashHh.qml)
     "handheld":  { settingsSkin: "handheld", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "handheld", powerStyle: "edge", clipboardPanel: "stock" },
     // Fantasy: Super+M — редактор спрайтов настроек (menus/MenuFx.qml), дашборд — редактор с вкладками (DashFx.qml)
-    "fantasy":   { settingsSkin: "fantasy", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "fantasy", powerStyle: "edge", clipboardPanel: "stock" }
+    "fantasy":   { settingsSkin: "fantasy", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "fantasy", powerStyle: "edge", clipboardPanel: "stock" },
+    "angelos":   { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "drawer", powerStyle: "edge", clipboardPanel: "stock" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -612,6 +613,16 @@ Item {
   // дашборд Space — на весь экран (как его Home)
   DashSpaceFull {
     host: root
+  }
+
+  // AngelOS: оболочка angelOS (MixaDoDs, MIT) — маскот, Ад, его эффекты и IPC "angelos". Его код лежит в
+  // omarchy-rices/angelos/shell (vendor.py) и грузится по одному пути ~/.local/share/omarchy-angelos/shell —
+  // так его синглтоны (Angel, Story, Theme) общие для всех плагинов. Нет кода — Loader просто пуст.
+  Loader {
+    id: angelosHost
+    active: root.rice === "angelos"
+    source: "file://" + Quickshell.env("HOME") + "/.local/share/omarchy-angelos/shell/modules/AngHost.qml"
+    onStatusChanged: if (status === Loader.Error) console.warn("widgets: angelOS не загрузился — bash install.sh в omarchy-rices")
   }
 
   // заставка Modern при входе в сеанс (раз за вход, bootIntro)
