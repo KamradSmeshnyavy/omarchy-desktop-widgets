@@ -16,3 +16,4 @@ PlayerQuest PlayerQuest.qml
 PlayerRoom PlayerRoom.qml
 PlayerHh PlayerHh.qml
 PlayerFx PlayerFx.qml
+PlayerAng PlayerAng.qml
