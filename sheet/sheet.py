@@ -12,6 +12,9 @@
   idle.lock / idle.screensaver   минуты (в shell.json — секунды).
   part.picker / part.launcher / part.lock   стиль пикера, скин лаунчера, дизайн лока — `apply` Customizer.
   bar.tray.<часть> / bar.title / bar.titleLength   раскладка бара glyph-rice в shell.json (как прежняя Prefs).
+  reading.on / reading.tone / reading.invert / reading.texture   режим чтения Customizer: вкл/выкл —
+                            его scripts/reading-mode.sh, остальное — твики readingTone/… (reading-mode.json;
+                            во время чтения Customizer сам перепекает шейдер).
 
   sheet.py state KEY…       → JSON {values, missing, caps, lists, active}
   sheet.py set KEY=JSON…    (null — сбросить)
@@ -33,6 +36,9 @@ CZ = CFG / "plugins/kamradsmeshnyavy.customizer/backend/run.py"
 LOOK = CFG / "wallpaper-look.json"
 SHELL = CFG / "shell.json"
 WIDGETS = CFG / "widgets.json"
+READING = CFG / "customizer/reading-mode.json"
+READING_ON = HOME / ".local/state/hypr/reading-mode"
+READING_KEYS = {"reading.tone": "readingTone", "reading.invert": "readingInvert", "reading.texture": "readingTexture"}
 
 # опции Hyprland, которыми владеет Customizer (его windows.json): панель меняет их его твиком
 OWNED = {"config.general.gaps_in": "windowGapsIn", "config.general.gaps_out": "windowGapsOut",
@@ -219,6 +225,13 @@ def state(keys):
         cur = (HOME / ".local/state/hypr/screen-shader")
         values["crt.on"] = cur.exists() and "retro-crt.frag" in cur.read_text()
         values.update({"filter." + k: v for k, v in (load_cmd(["omarchy-crt-filter", "--get"]) or {}).items()})
+    if any(k.startswith("reading.") for k in keys):
+        rd = load(READING, {}) or {}
+        values["reading.on"] = READING_ON.exists()
+        values["reading.tone"] = rd.get("readingTone") or "light"
+        # старый ключ readingPage — как его читает reading-mode.sh
+        values["reading.invert"] = rd.get("readingInvert") or {"paper": "never", "invert": "always"}.get(rd.get("readingPage"), "smart")
+        values["reading.texture"] = rd.get("readingTexture", 1)
     style = load(CFG / "style.json", {})
     return {"values": values, "missing": missing, "caps": caps, "lists": lists(),
             "active": {"rice": style.get("rice") or "", "style": style.get("id") or "", "preset": active_preset()}}
@@ -442,6 +455,11 @@ def setv(pairs):
         elif k.startswith("filter."):
             if v is not None:
                 filt_set += [k[7:], "1" if v is True else "0" if v is False else str(v)]
+        elif k == "reading.on":
+            run(str(CZ.parent.parent / "scripts/reading-mode.sh"), "on" if v else "off")
+        elif k in READING_KEYS:
+            if v is not None:
+                cz("tweak", READING_KEYS[k], "set", str(v))
         elif k == "part.picker":
             cz("apply", "theme-switcher", "style:" + str(v))
         elif k == "part.launcher":

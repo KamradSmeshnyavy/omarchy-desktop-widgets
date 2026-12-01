@@ -35,6 +35,13 @@ var PAGES = [
     {
         id: "screen", label: "Screen", icon: "",
         sections: [
+            // режим чтения Customizer (scripts/reading-mode.sh, reading-mode.json) — у всех тем, не только с трубкой
+            section("Reading", [
+                toggle("reading.on", "Reading mode"),
+                choice("reading.tone", "Page", [opt("light", "Light", { dflt: true }), opt("dark", "Dark"), opt("auto", "Theme")]),
+                choice("reading.invert", "Invert", [opt("smart", "By area", { dflt: true }), opt("never", "Never"), opt("always", "Always")]),
+                slider("reading.texture", "Paper texture", 0, 2, 0.25, "", { dflt: 1 })
+            ]),
             section("Tube", [
                 toggle("crt.on", "Screen filter", { dflt: true, cap: "crt" }),
                 crt("mono", "Phosphor tint", 0, 1, 0.05, 0.85),
