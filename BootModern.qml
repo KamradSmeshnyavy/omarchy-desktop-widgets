@@ -37,6 +37,7 @@ Scope {
       onStreamFinished: {
         if (text.trim() !== "new") return
         if (boot.host.rice === "modern") boot.play(1800)
+        else if (boot.host.rice === "angelos") return  // у AngelOS — его же загрузка с CD (BootScreen в хосте angelOS)
         else Quickshell.execDetached([boot.transition, "boot", boot.host.rice])
       }
     }
