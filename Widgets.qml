@@ -461,10 +461,10 @@ Item {
     if (value("overviewStyle") === "voyage") voyageToggle(overviewOpen)
   }
   onSettingsOpenChanged: {
-    // AngelOS: Super+M — его «Пуск» (хост angelOS), своей панели нет
+    // AngelOS: Super+M — его sidebar.exe (хост angelOS); «Пуск» — на Super+Space (omarchy-angelos space)
     if (settingsOpen && value("settingsPanel") === "angelos") {
       settingsOpen = false
-      if (angelosHost.item) angelosHost.item.toggleStart()
+      if (angelosHost.item) angelosHost.item.toggleSidebar()
       return
     }
     if (settingsOpen) { dashboardOpen = false; powerOpen = false; overviewOpen = false }
