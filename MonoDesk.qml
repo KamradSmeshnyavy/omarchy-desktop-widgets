@@ -74,8 +74,9 @@ Scope {
   // ── Kurve: cava, только пока что-то играет ──
   readonly property bool playing: Mpris.players.values.some(function(p) { return p.isPlaying })
   property var levels: []
-  readonly property int kBars: 56
-  readonly property int kBlocks: 26
+  // как на его видео: полосы через каждые ~7 px по всей высоте экрана, квадратные блоки до ~17 % ширины
+  readonly property int kBars: Math.max(40, Math.round((host.focusedScreen ? host.focusedScreen.height : 900) / 7))
+  readonly property int kBlocks: 34
   Process {
     id: cava
     running: root.on && root.playing
@@ -117,6 +118,22 @@ Scope {
       root.typing = ""
     }
   }
+  // как у него: спиннер в [ | ] крутится, программа пода и строка статуса время от времени меняются
+  readonly property var spins: ["|", "/", "-", "\\"]
+  property int spinI: 0
+  readonly property string spin: spins[spinI]
+  Timer { interval: 250; repeat: true; running: root.on; onTriggered: root.spinI = (root.spinI + 1) % 4 }
+  readonly property var pods: ["R010: LASER", "A060: P-SHIELD", "R020: MIRAGE", "A080: WIRE"]
+  readonly property var statuses: ["ALL SYSTEMS NOMINAL", "CRITICAL CHECK REQUIRED", "ALL SYSTEMS NOMINAL", "SCAN IN PROGRESS"]
+  property string pod: pods[0]
+  property string status: statuses[1]
+  Timer {
+    interval: 9000; repeat: true; running: root.on
+    onTriggered: {
+      root.pod = root.pods[Math.floor(Math.random() * root.pods.length)]
+      root.status = root.statuses[Math.floor(Math.random() * root.statuses.length)]
+    }
+  }
   readonly property bool alert: cpu > 0.85 || ram > 0.9 || tCpu > 90
   function bar(v) {
     if (v < 0) return "[ ---------- ]"
@@ -140,8 +157,8 @@ Scope {
     // ── Kurve: полосы горизонтальные, растут от левого края ──
     Canvas {
       id: kurve
-      x: 0; y: win.height * 0.06
-      width: win.width * 0.17; height: win.height * 0.66
+      x: 0; y: 34
+      width: win.width * 0.17; height: win.height - 34 - 34
       onPaint: {
         var c = getContext("2d")
         c.reset()
@@ -149,15 +166,12 @@ Scope {
         if (!lv.length) return
         c.fillStyle = "#ffffff"
         var step = height / root.kBars, bw = Math.max(2, Math.round(step * 0.45))
-        var blk = width / root.kBlocks, bl = Math.max(2, Math.round(blk * 0.55))
+        var blk = width / root.kBlocks, bl = bw
         for (var i = 0; i < lv.length; i++) {
           var y = Math.round(i * step + (step - bw) / 2)
           for (var b = 0; b < lv[i]; b++) {
-            var x = Math.round(b * blk) + 6
-            // скруглённые блоки (Rounded bars), как у него
-            c.beginPath()
-            c.roundedRect(x, y, bl, bw, bw / 2, bw / 2)
-            c.fill()
+            // квадратные точки-блоки, как у него на видео
+            c.fillRect(Math.round(b * blk), y, bl, bw)
           }
         }
       }
@@ -166,11 +180,11 @@ Scope {
     // ── двоичные часы ──
     Grid {
       id: bcd
-      readonly property real d: Math.round(win.height * 0.034)
+      readonly property real d: Math.round(win.height * 0.036)
       x: win.width * 0.045
-      y: win.height * 0.76
+      y: win.height * 0.762
       columns: 6
-      spacing: Math.round(d * 0.12)
+      spacing: Math.round(d * 0.1)
       Repeater {
         model: 24
         Rectangle {
@@ -188,24 +202,24 @@ Scope {
     // ── HUD ──
     Column {
       id: hud
-      x: win.width - width - win.width * 0.03
-      y: win.height * 0.41
+      x: win.width * 0.7375
+      y: win.height * 0.4
       spacing: 2
-      readonly property int fs: Math.max(10, Math.round(win.height * 0.0125))
+      readonly property int fs: Math.max(9, Math.round(win.height * 0.0112))
       Row {
         spacing: hud.fs * 2.5
         Column {
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "BUNKER_LINK : " + (root.signal >= 0 ? "ESTABLISHED [ | ]" : "LOST [ - ]"); font.bold: true }
+          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "BUNKER_LINK : " + (root.signal >= 0 ? "ESTABLISHED [ " + root.spin + " ]" : "LOST [ - ]"); font.bold: true }
           Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "SIGNAL_STR  : " + (root.signal >= 0 ? root.signal + "." + (Math.round(root.now.getSeconds() * 1.7) % 10) + "%" : "--") }
         }
         Column {
           Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "UNIT_ID  : 2B_MODEL_S" }
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "POD_PROG : R010: LASER" }
+          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "POD_PROG : " + root.pod }
           Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "STATUS   : " + (root.alert ? "OVERLOAD" : "ANALYZING" + ".".repeat(root.now.getSeconds() % 4)); opacity: 0.45 }
         }
       }
       Item { width: 1; height: hud.fs * 0.6 }
-      Rectangle { width: hud.fs * 46; height: 1; color: Qt.rgba(1, 1, 1, 0.25) }
+      Text { text: "-".repeat(60); color: Qt.rgba(1, 1, 1, 0.3); font.family: root.font; font.pixelSize: hud.fs; font.letterSpacing: 1 }
       Item { width: 1; height: hud.fs * 0.6 }
       Row {
         spacing: hud.fs * 1.5
@@ -219,7 +233,7 @@ Scope {
         }
       }
       Item { width: 1; height: hud.fs * 0.6 }
-      Rectangle { width: hud.fs * 46; height: 1; color: Qt.rgba(1, 1, 1, 0.25) }
+      Text { text: "-".repeat(60); color: Qt.rgba(1, 1, 1, 0.3); font.family: root.font; font.pixelSize: hud.fs; font.letterSpacing: 1 }
       Item { width: 1; height: hud.fs * 0.4 }
       Row {
         spacing: hud.fs * 1.5
@@ -240,7 +254,7 @@ Scope {
       Text {
         font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs
         anchors.horizontalCenter: parent.horizontalCenter
-        text: root.alert ? "[ WARNING: SYSTEM STRAIN ]" : "[ ALL SYSTEMS NOMINAL ]"
+        text: "[ " + (root.alert ? "WARNING: SYSTEM STRAIN" : root.status) + " ]"
         font.bold: true
       }
       Item { width: 1; height: hud.fs * 1.2 }

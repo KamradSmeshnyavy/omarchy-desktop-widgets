@@ -1,207 +1,253 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Mpris
 
-// Меню Super+M райса Mono — «терминал HUD» (свой, в облике его HUD в духе YoRHa; концепт утверждён 2026-12-09):
-// окно «BUNKER_CONTROL // STATION 01», разделы — строки HUD «WIFI_LINK : ESTABLISHED [ | ]», «AUDIO_OUT : [||||....] 60%».
-// Строка с разделом (Wi-Fi, Bluetooth, звук) по Enter / клику раскрывается вниз плашкой в рамке: сначала печатается
-// «> OPENING WIFI_LINK...», затем выезжает список (общий SectionBody, ползунки — «[|||....]»). Ползунки DISPLAY и
-// AUDIO_OUT крутятся ←/→ прямо в строке, переключатели — «[ ON ]» / «[ OFF ]». Внизу — «[ ALL SYSTEMS NOMINAL ]».
-// Клавиши — KeyNav (стрелки / hjkl / Tab / Enter), Esc — свернуть плашку, затем закрыть; буквы w / b / a — разделы,
-// n — ночник, d — не беспокоить, q — закрыть.
+// Меню Super+M райса Mono — его KDE Control Station (облик с видео agridyne/dotfiles-dt на r/unixporn; код свой):
+// тёмная панель 300 px под ползунками бара у правого края, без затемнения экрана. Сверху — карточка «имя /
+// user@host» и отдельная кнопка питания; плитки Wi-Fi и Bluetooth (круг значка — светлый, когда включено, подпись —
+// сеть / состояние), карточка экрана с ползунком яркости; четыре плитки «Не беспокоить / Не засыпать / Ночник /
+// Тёмная тема»; карточка «Volume» с ползунком и стрелкой к выбору выхода; плеер (нота, трек, исполнитель, ⏮ ⏯ ⏭).
+// Плитки Wi-Fi / Bluetooth и стрелка громкости открывают раздел списком (SectionBody) в той же панели, Esc — назад.
+// Клавиатура — KeyNav (стрелки / Tab / Enter, ←/→ на ползунках).
 MenuBase {
   id: m
   body: sbody
-  readonly property color ink: "#f2f2f3"
-  readonly property color dimInk: Qt.rgba(0.95, 0.95, 0.95, 0.45)
-  readonly property color edge: "#1f4163"
   readonly property string mono: "JetBrainsMono Nerd Font"
-  property bool blink: true
-  property date now: new Date()
-  Timer { interval: 530; repeat: true; running: m.open; onTriggered: { m.blink = !m.blink; m.now = new Date() } }
+  readonly property color ink: "#ececed"
+  readonly property color dimInk: Qt.rgba(0.93, 0.93, 0.94, 0.55)
+  readonly property color card: "#1c1c1e"
+  readonly property color line: "#38383a"
 
-  function bars(v, n) {
-    var k = Math.round(Math.max(0, Math.min(1, v)) * n)
-    return "[" + "|".repeat(k) + ".".repeat(n - k) + "]"
+  property string userName: Quickshell.env("USER") || ""
+  property string hostName: ""
+  FileView { path: "/etc/hostname"; onLoaded: m.hostName = text().trim() }
+  property string display: "Display"
+  Process {
+    running: m.open
+    command: ["sh", "-c", "hyprctl monitors -j | python3 -c \"import json,sys; m=json.load(sys.stdin); print((m[0].get('description') or m[0].get('name') or 'Display') if m else 'Display')\""]
+    stdout: StdioCollector { onStreamFinished: m.display = text.trim() || "Display" }
   }
-  function pct(v) { return ("  " + Math.round(Math.max(0, v) * 100)).slice(-3) + "%" }
-  function onOff(b) { return b ? "[ ON  ]" : "[ OFF ]" }
-
-  // раскрытие раздела: печать заголовка, затем список
-  property string typed: ""
-  readonly property string opening: page === "" ? "" : "> OPENING " + ({ wifi: "WIFI_LINK", bt: "BT_RELAY", audio: "AUDIO_OUT" })[page] + "..."
-  onOpeningChanged: { typed = ""; if (opening !== "") typer.restart() }
-  Timer {
-    id: typer
-    interval: 18; repeat: true
-    onTriggered: { if (m.typed.length < m.opening.length) m.typed = m.opening.slice(0, m.typed.length + 1); else stop() }
+  readonly property var player: {
+    var l = Mpris.players.values
+    for (var i = 0; i < l.length; i++) if (l[i].isPlaying) return l[i]
+    return l.length ? l[0] : null
   }
-  readonly property bool typedDone: opening !== "" && typed.length >= opening.length
 
   function keys(e) {
-    var map = ({}); map[Qt.Key_W] = "wifi"; map[Qt.Key_B] = "bt"; map[Qt.Key_A] = "audio"
-    if (m.page === "" && map[e.key]) { m.page = map[e.key]; return true }
-    if (m.page !== "") return false
-    if (e.key === Qt.Key_N) { m.st.toggleNight(); return true }
-    if (e.key === Qt.Key_D) { m.st.toggleDnd(); return true }
-    if (e.key === Qt.Key_Q) { m.close(); return true }
+    if (m.page === "" && e.key === Qt.Key_Q) { m.close(); return true }
     return false
   }
 
-  // строка HUD: ключ, значение; section — раздел, который она раскрывает; adjust — ползунок (←/→)
-  component HudRow: Item {
-    id: r
-    property string key: ""
-    property string value: ""
-    property string section: ""
-    property bool dim: false
-    property var adjust: null
-    property int index: 0
+  // карточка с рамкой
+  component Card: Rectangle {
+    color: m.card; radius: 10
+    border.width: 1; border.color: m.line
+  }
+  // плитка: круг со значком (светлый — включено), подпись под ним
+  component Tile: Item {
+    id: t
+    property string glyph: ""
+    property string label: ""
+    property bool lit: false
+    property bool ring: true
     signal hit()
-    readonly property bool kbdNav: true
-    function kbdPress() { r.hit() }
-    function kbdAdjust(d) { if (r.adjust) r.adjust(d * 0.05) }
-    readonly property bool current: m.page !== "" && m.page === r.section
-    width: 500; height: 24
-    opacity: m.k > 0.5 ? 1 : 0
-    Behavior on opacity { SequentialAnimation { PauseAnimation { duration: r.index * 30 } NumberAnimation { duration: 80 } } }
-    Rectangle { anchors.fill: parent; color: rh.hovered || r.current ? Qt.rgba(1, 1, 1, 0.07) : "transparent" }
-    Text {
-      x: 4; anchors.verticalCenter: parent.verticalCenter
-      text: (r.current ? "> " : "  ") + (r.key + "            ").slice(0, 12) + ": " + r.value
-      color: r.dim ? m.dimInk : m.ink
-      font.family: m.mono; font.pixelSize: 13
+    width: 64; height: 58
+    Card { anchors.fill: parent; color: th.hovered ? "#252527" : m.card }
+    Rectangle {
+      anchors.horizontalCenter: parent.horizontalCenter; y: 6
+      width: 32; height: 32; radius: 16
+      color: t.lit ? "#d2d2d4" : t.ring ? "#3a3a3c" : "transparent"
+      Text { anchors.centerIn: parent; text: t.glyph; color: t.lit ? "#141416" : m.ink; font.family: m.mono; font.pixelSize: 16 }
     }
-    HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
+    Text {
+      anchors.horizontalCenter: parent.horizontalCenter; y: 41
+      width: parent.width - 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+      text: t.label; color: m.ink; font.family: m.mono; font.pixelSize: 9
+    }
+    HoverHandler { id: th; cursorShape: Qt.PointingHandCursor }
+    MouseArea { anchors.fill: parent; onClicked: t.hit() }
+  }
+  // ползунок: светлая дорожка, белая ручка; ←/→ — шаг
+  component Slider: Item {
+    id: sl
+    property real value: 0
+    signal moved(real v)
+    readonly property bool kbdNav: true
+    function kbdPress() {}
+    function kbdAdjust(d) { sl.moved(Math.max(0, Math.min(1, sl.value + d * 0.05))) }
+    height: 16
+    Rectangle { anchors.fill: parent; radius: 8; color: "#3a3a3c" }
+    Rectangle { width: Math.max(16, parent.width * Math.min(1, sl.value)); height: parent.height; radius: 8; color: "#c9c9cb" }
+    Rectangle { x: Math.max(0, parent.width * Math.min(1, sl.value) - 16); width: 16; height: 16; radius: 8; color: "#ffffff" }
     MouseArea {
       anchors.fill: parent
-      onClicked: r.hit()
-      onWheel: function(w) { if (r.adjust) r.adjust(w.angleDelta.y > 0 ? 0.05 : -0.05) }
+      onPressed: function(e) { sl.moved(Math.max(0, Math.min(1, e.x / width))) }
+      onPositionChanged: function(e) { if (pressed) sl.moved(Math.max(0, Math.min(1, e.x / width))) }
+      onWheel: function(w) { sl.kbdAdjust(w.angleDelta.y > 0 ? 1 : -1) }
     }
   }
 
-  Item {
-    id: win
-    width: 560
-    height: Math.min(parent.height - 80, head.y + head.height + 10 + list.height + 60)
-    anchors.centerIn: parent
+  Rectangle {
+    id: panel
+    anchors.right: parent.right; anchors.rightMargin: 6
+    y: 34 - (1 - m.k) * 8
     opacity: m.k
-    scale: 0.97 + 0.03 * m.k
-    Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-
-    // стальные полосы сверху и снизу, как у островов бара
-    Rectangle { width: parent.width; height: 3; color: m.edge }
-    Rectangle { y: parent.height - 3; width: parent.width; height: 3; color: m.edge }
-    Rectangle {
-      y: 4; width: parent.width; height: parent.height - 8; radius: 4
-      color: Qt.rgba(0.118, 0.118, 0.125, 0.96)
-      border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.1)
-      MouseArea { anchors.fill: parent }
-    }
+    width: 300
+    height: (m.page === "" ? main.implicitHeight : 380) + 20
+    radius: 8
+    color: Qt.rgba(0.118, 0.118, 0.125, 0.97)
+    border.width: 1; border.color: m.line
+    Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    MouseArea { anchors.fill: parent }
 
     Column {
-      id: head
-      x: 24; y: 20; spacing: 6
+      id: main
+      visible: m.page === ""
+      x: 10; y: 10; width: parent.width - 20
+      spacing: 8
+
+      // пользователь и питание
       Row {
-        spacing: 0
-        Text { width: 360; text: "BUNKER_CONTROL // STATION 01"; color: m.ink; font.family: m.mono; font.pixelSize: 14; font.bold: true }
-        Text { width: 152; horizontalAlignment: Text.AlignRight; text: Qt.formatTime(m.now, "HH:mm:ss"); color: m.dimInk; font.family: m.mono; font.pixelSize: 12 }
+        spacing: 8
+        Card {
+          width: main.width - 50; height: 42
+          Rectangle {
+            x: 8; anchors.verticalCenter: parent.verticalCenter
+            width: 28; height: 28; radius: 14; color: "#3a3a3c"; clip: true
+            Image { id: face; anchors.fill: parent; source: "file://" + Quickshell.env("HOME") + "/.face"; fillMode: Image.PreserveAspectCrop; visible: status === Image.Ready }
+            Text { anchors.centerIn: parent; visible: face.status !== Image.Ready; text: m.userName.charAt(0).toUpperCase(); color: m.ink; font.family: m.mono; font.pixelSize: 13 }
+          }
+          Column {
+            x: 44; anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 52
+            Text { width: parent.width; elide: Text.ElideRight; text: m.userName.charAt(0).toUpperCase() + m.userName.slice(1); color: m.ink; font.family: m.mono; font.pixelSize: 11; font.bold: true }
+            Text { width: parent.width; elide: Text.ElideRight; text: m.userName + "@" + m.hostName; color: m.dimInk; font.family: m.mono; font.pixelSize: 10 }
+          }
+        }
+        Card {
+          width: 42; height: 42
+          color: ph.hovered ? "#252527" : m.card
+          Text { anchors.centerIn: parent; text: String.fromCodePoint(0xf0425); color: m.ink; font.family: m.mono; font.pixelSize: 17 }
+          HoverHandler { id: ph; cursorShape: Qt.PointingHandCursor }
+          MouseArea { anchors.fill: parent; onClicked: { m.close(); m.host.powerOpen = true } }
+        }
       }
-      Rectangle { width: 512; height: 1; color: Qt.rgba(1, 1, 1, 0.25) }
-    }
 
-    Flickable {
-      id: flick
-      x: 22; y: head.y + head.height + 10
-      width: 516
-      height: win.height - y - 56
-      contentHeight: list.height
-      clip: true
-      boundsBehavior: Flickable.StopAtBounds
-      Column {
-        id: list
-        spacing: 1
-        HudRow {
-          index: 0; key: "WIFI_LINK"; section: "wifi"
-          value: m.st && m.st.wifi ? (m.st.ssid !== "" ? "ESTABLISHED [ | ]  " + m.st.ssid : "SEARCHING  [ ? ]") : "OFFLINE    [ - ]"
-          onHit: m.page = m.page === "wifi" ? "" : "wifi"
+      // Wi-Fi, Bluetooth, экран
+      Row {
+        spacing: 8
+        Tile {
+          glyph: String.fromCodePoint(0xf05a9)
+          lit: !!m.st && m.st.wifi
+          label: m.st && m.st.wifi ? (m.st.ssid || "Wi-Fi") : "Off"
+          onHit: m.page = "wifi"
         }
-        Loader { objectName: "unfold"; active: m.page === "wifi"; visible: active; sourceComponent: unfold }
-        HudRow {
-          index: 1; key: "BT_RELAY"; section: "bt"
-          value: m.st && m.st.bt ? "ACTIVE     [ | ]" : "STANDBY    [ - ]"
-          onHit: m.page = m.page === "bt" ? "" : "bt"
+        Tile {
+          glyph: String.fromCodePoint(0xf00af)
+          lit: !!m.st && m.st.bt
+          label: m.st && m.st.bt ? "On" : "Not Connected"
+          onHit: m.page = "bt"
         }
-        Loader { objectName: "unfold"; active: m.page === "bt"; visible: active; sourceComponent: unfold }
-        HudRow {
-          index: 2; key: "AUDIO_OUT"; section: "audio"
-          value: m.st && m.st.muted ? "[ MUTED ]" : m.bars(m.st ? m.st.vol : 0, 10) + " " + m.pct(m.st ? m.st.vol : 0)
-          adjust: function(d) { if (m.st) m.st.setVol(Math.max(0, Math.min(1, m.st.vol + d))) }
-          onHit: m.page = m.page === "audio" ? "" : "audio"
+        Card {
+          width: main.width - 2 * 64 - 16; height: 58
+          Text { x: 10; y: 8; width: parent.width - 20; elide: Text.ElideRight; text: m.display; color: m.ink; font.family: m.mono; font.pixelSize: 11 }
+          Text { x: 10; y: 33; text: String.fromCodePoint(0xf00e0); color: m.ink; font.family: m.mono; font.pixelSize: 13 }
+          Slider {
+            x: 30; y: 33; width: parent.width - 40
+            value: m.st ? Math.max(0, m.st.bright) : 0
+            onMoved: function(v) { if (m.st) m.st.setBright(v) }
+          }
         }
-        Loader { objectName: "unfold"; active: m.page === "audio"; visible: active; sourceComponent: unfold }
-        HudRow {
-          index: 3; key: "DISPLAY"
-          visible: !!m.st && m.st.bright >= 0
-          value: m.bars(m.st ? m.st.bright : 0, 10) + " " + m.pct(m.st ? m.st.bright : 0)
-          adjust: function(d) { if (m.st) m.st.setBright(Math.max(0.02, Math.min(1, m.st.bright + d))) }
-          onHit: {}
+      }
+
+      // четыре плитки
+      Row {
+        spacing: 8
+        Tile { glyph: String.fromCodePoint(0xf009a); label: "Do Not Disturb"; lit: !!m.st && m.st.dnd; onHit: m.st.toggleDnd() }
+        Tile { glyph: String.fromCodePoint(0xf0176); label: "Stay Awake"; lit: !!m.st && m.st.caffeine; ring: false; onHit: m.st.toggleCaffeine() }
+        Tile { glyph: String.fromCodePoint(0xf0335); label: "Night Light"; lit: !!m.st && m.st.night; ring: false; onHit: m.st.toggleNight() }
+        Tile {
+          glyph: String.fromCodePoint(0xf0594); label: "Dark Theme"; lit: true
+          onHit: { m.close(); m.run(["omarchy-shell", "shell", "summon", "kamradsmeshnyavy.image-picker", "{\"source\":\"themes\"}"]) }
         }
-        HudRow { index: 4; key: "NIGHT_MODE"; value: m.onOff(!!m.st && m.st.night); onHit: m.st.toggleNight() }
-        HudRow { index: 5; key: "SILENCE"; value: m.onOff(!!m.st && m.st.dnd); onHit: m.st.toggleDnd() }
-        HudRow { index: 6; key: "STAY_AWAKE"; value: m.onOff(!!m.st && m.st.caffeine); onHit: m.st.toggleCaffeine() }
-        HudRow { index: 7; key: "MIC_INPUT"; value: m.onOff(!!m.st && !m.st.micMuted); onHit: m.st.toggleMic() }
-        HudRow {
-          index: 8; key: "POWER_MODE"
-          value: m.st && m.st.profile !== "" ? m.st.profile.toUpperCase().replace("-", "_") : "BALANCED"
-          onHit: m.st.cycleProfile()
+      }
+
+      // громкость
+      Card {
+        width: main.width; height: 62
+        Text { x: 12; y: 9; text: "Volume"; color: m.ink; font.family: m.mono; font.pixelSize: 11 }
+        Text {
+          x: 12; y: 35
+          text: String.fromCodePoint(m.st && m.st.muted ? 0xf075f : 0xf057e)
+          color: m.ink; font.family: m.mono; font.pixelSize: 14
+          MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (m.md && m.md.defaultSink && m.md.defaultSink.audio) m.md.defaultSink.audio.muted = !m.md.defaultSink.audio.muted }
         }
-        Item { width: 1; height: 8 }
-        Rectangle { width: 512; height: 1; color: Qt.rgba(1, 1, 1, 0.15) }
-        Item { width: 1; height: 6 }
-        HudRow { index: 9; key: "CAPTURE"; value: "SCREEN >>"; dim: true; onHit: { m.close(); m.run(["omarchy-capture-screenshot"]) } }
-        HudRow { index: 10; key: "CUSTOMIZER"; value: "OPEN >>"; dim: true; onHit: { m.close(); m.run(["omarchy-shell", "shell", "toggle", "kamradsmeshnyavy.customizer"]) } }
-        HudRow { index: 11; key: "LOCK"; value: "ENGAGE >>"; dim: true; onHit: { m.close(); m.run(["omarchy-system-lock"]) } }
-        HudRow { index: 12; key: "POWER"; value: "SHUTDOWN_MENU >>"; dim: true; onHit: { m.close(); m.host.powerOpen = true } }
+        Slider {
+          x: 34; y: 35; width: parent.width - 66
+          value: m.st ? m.st.vol : 0
+          onMoved: function(v) { if (m.st) m.st.setVol(v) }
+        }
+        Text {
+          anchors.right: parent.right; anchors.rightMargin: 12; y: 34
+          text: "▸"; color: m.ink; font.family: m.mono; font.pixelSize: 14
+          MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: m.page = "audio" }
+        }
+      }
+
+      // плеер
+      Card {
+        width: main.width; height: 56
+        Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: String.fromCodePoint(0xf0f74); color: m.ink; font.family: m.mono; font.pixelSize: 26 }
+        Column {
+          x: 52; anchors.verticalCenter: parent.verticalCenter
+          width: parent.width - 52 - 96
+          Text { width: parent.width; elide: Text.ElideRight; text: m.player ? String(m.player.trackTitle || m.player.identity || "") : "No media playing"; color: m.ink; font.family: m.mono; font.pixelSize: 11 }
+          Text { width: parent.width; elide: Text.ElideRight; text: m.player ? String(m.player.trackArtist || "") : ""; color: m.dimInk; font.family: m.mono; font.pixelSize: 10 }
+        }
+        Row {
+          anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+          spacing: 4
+          Repeater {
+            model: [[0xf04ae, 0], [0, 1], [0xf04ad, 2]]
+            Item {
+              required property var modelData
+              width: 28; height: 28
+              Text {
+                anchors.centerIn: parent
+                text: String.fromCodePoint(modelData[1] === 1 ? (m.player && m.player.isPlaying ? 0xf03e4 : 0xf040a) : modelData[0])
+                color: modelData[1] === 1 ? m.ink : m.dimInk; font.family: m.mono; font.pixelSize: 15
+              }
+              MouseArea {
+                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                onClicked: { if (!m.player) return; if (modelData[1] === 0) m.player.previous(); else if (modelData[1] === 1) m.player.togglePlaying(); else m.player.next() }
+              }
+            }
+          }
+        }
       }
     }
 
-    Text {
-      anchors.horizontalCenter: parent.horizontalCenter
-      y: win.height - 38
-      text: "[ ALL SYSTEMS NOMINAL ]" + (m.blink ? "" : " ")
-      color: m.ink; font.family: m.mono; font.pixelSize: 13; font.bold: true
-    }
-  }
-
-  // плашка раскрытого раздела: печатный заголовок, затем список в рамке
-  Component {
-    id: unfold
+    // раздел: заголовок с «назад» и список
     Item {
-      width: 512
-      height: 300
-      Rectangle { x: 14; y: 4; width: parent.width - 20; height: parent.height - 8; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.3) }
-      Text {
-        x: 26; y: 12
-        text: m.typed + (m.typedDone ? "" : "_")
-        color: m.dimInk; font.family: m.mono; font.pixelSize: 12
+      visible: m.page !== ""
+      x: 10; y: 10; width: parent.width - 20; height: 380
+      Row {
+        spacing: 8
+        Text {
+          text: "‹"; color: m.ink; font.family: m.mono; font.pixelSize: 18
+          MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: m.page = "" }
+        }
+        Text { anchors.verticalCenter: parent.verticalCenter; text: ({ wifi: "Wi-Fi", bt: "Bluetooth", audio: "Audio" })[m.page] || ""; color: m.ink; font.family: m.mono; font.pixelSize: 12; font.bold: true }
+      }
+      SectionBody {
+        id: sbody
+        y: 30; width: parent.width; height: parent.height - 30
+        md: m.md; page: m.page
+        ink: m.ink; litFill: "#d2d2d4"; litInk: "#141416"; radius: 8; font: m.mono; size: 11; rowH: 30
+        textOn: ""; textOff: ""; bar: "fill"
+        field: "#2a2a2c"
       }
     }
-  }
-  // сам список — один SectionBody поверх плашки (MenuShell ждёт его в body: Esc закрывает в нём поле / карточку)
-  SectionBody {
-    id: sbody
-    readonly property Item slot: {
-      var l = list.children
-      for (var i = 0; i < l.length; i++) if (l[i].objectName === "unfold" && l[i].active) return l[i]
-      return null
-    }
-    visible: m.page !== "" && m.typedDone && slot !== null
-    opacity: visible ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 160 } }
-    parent: slot ? slot : m
-    x: 26; y: 34; width: 476; height: 258
-    md: m.md; page: m.page
-    ink: m.ink; litFill: m.ink; litInk: "#1e1e20"; radius: 1; font: m.mono; size: 12; rowH: 28
-    textOn: "[ ON  ] "; textOff: "[ OFF ] "; bar: "pipes"
   }
 }
