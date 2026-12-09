@@ -17,3 +17,4 @@ PlayerRoom PlayerRoom.qml
 PlayerHh PlayerHh.qml
 PlayerFx PlayerFx.qml
 PlayerAng PlayerAng.qml
+PlayerMono PlayerMono.qml

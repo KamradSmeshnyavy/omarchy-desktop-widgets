@@ -679,6 +679,11 @@ Item {
     host: root
   }
 
+  // дашборд Mono — его HUD на весь экран (DashMono.qml)
+  DashMono {
+    host: root
+  }
+
   DotMatrixDashboard {
     host: root
   }
