@@ -170,7 +170,9 @@ Item {
     "handheld":  { settingsSkin: "handheld", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "handheld", powerStyle: "edge", clipboardPanel: "stock" },
     // Fantasy: Super+M — редактор спрайтов настроек (menus/MenuFx.qml), дашборд — редактор с вкладками (DashFx.qml)
     "fantasy":   { settingsSkin: "fantasy", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "fantasy", powerStyle: "edge", clipboardPanel: "stock" },
-    "angelos":   { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "angelos", powerStyle: "edge", clipboardPanel: "stock" }
+    "angelos":   { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "angelos", powerStyle: "edge", clipboardPanel: "stock" },
+    // Mono: Super+M — терминал HUD (menus/MenuMono.qml)
+    "mono":      { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "mono", powerStyle: "edge", clipboardPanel: "stock" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -720,6 +722,7 @@ Item {
   MenuShell { host: root; kind: "room"; source: Qt.resolvedUrl("menus/MenuRoom.qml"); dim: 0.45 }
   MenuShell { host: root; kind: "handheld"; source: Qt.resolvedUrl("menus/MenuHh.qml"); dim: 0.55 }
   MenuShell { host: root; kind: "fantasy"; source: Qt.resolvedUrl("menus/MenuFx.qml"); dim: 0.55 }
+  MenuShell { host: root; kind: "mono"; source: Qt.resolvedUrl("menus/MenuMono.qml"); dim: 0.5; ring: "#f2f2f3" }
   // плеер райса по Super+Alt+M (playerStyle)
   PlayerHost { host: root }
   // таймер и будильник (полоса под плеером, IPC timer* / alarm*)

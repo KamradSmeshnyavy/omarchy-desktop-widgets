@@ -3,7 +3,7 @@ import QtQuick
 // Содержимое раздела меню Super+M (wifi / bt / audio) с обликом, заданным снаружи. Строка — шрифт font, высота rowH,
 // скругление radius; выбранная / включённая — заливка litFill и текст litInk; наведённая — hoverFill; рамка — line;
 // rowBorder — толщина постоянной рамки строки (0 — только при наведении). textOn / textOff (например «[x] » / «[ ] »)
-// ставятся перед строками-переключателями; bar — вид ползунка: "fill" или "blocks" (█▒ для терминала).
+// ставятся перед строками-переключателями; bar — вид ползунка: "fill", "blocks" (█▒ для терминала) или "pipes" ([|||....] — HUD Mono).
 //
 // Wi-Fi: сохранённая сеть подключается без пароля, новая — пароль в поле прямо под строкой; «›» у сохранённой —
 // карточка сети: адрес, шлюз, DNS (пресеты и свои адреса), автоподключение, новый пароль, показать пароль, забыть.
@@ -171,6 +171,14 @@ Flickable {
       readonly property int n: 32
       readonly property int lit: Math.round(Math.min(1, sl.value) * n)
       text: "[" + "█".repeat(lit) + "▒".repeat(n - lit) + "]"
+      color: sb.litFill; font.family: sb.font; font.pixelSize: sb.size
+    }
+    Text {
+      visible: sb.bar === "pipes"
+      y: 22; x: 4
+      readonly property int n: 40
+      readonly property int lit: Math.round(Math.min(1, sl.value) * n)
+      text: "[" + "|".repeat(lit) + ".".repeat(n - lit) + "]"
       color: sb.litFill; font.family: sb.font; font.pixelSize: sb.size
     }
     MouseArea { y: 22; width: parent.width; height: sb.rowH - 14; property bool kbdNav: false
