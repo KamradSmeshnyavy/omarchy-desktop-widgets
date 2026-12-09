@@ -82,8 +82,8 @@ Scope {
   property string lastRaw: ""
   property bool audible: false
   // как на его видео: полосы через каждые ~7 px по всей высоте экрана, квадратные блоки до ~17 % ширины
-  readonly property int kBars: 2 * Math.max(20, Math.round(sh * 0.695 / 5.6 / 2))  // как у него: ~5,6 px на полосу; cava в стерео — только чётное
-  readonly property int kBlocks: 32  // шаг блока у плитки — 5,5–6 px, ширина полосы = уровень × шаг
+  readonly property int kBars: 2 * Math.max(20, Math.round(sh * 0.695 / 6 / 2))  // как у него: полоса через 6 px (целых — без полупикселей); cava в стерео — только чётное
+  readonly property int kBlocks: 30  // шаг плитки — 6 px, ширина полосы = уровень × шаг
   Process {
     id: cava
     running: root.on && root.playing
@@ -167,21 +167,22 @@ Scope {
     visible: root.on && root.audible
     margins.top: Math.round(root.sh * 0.035)
     implicitWidth: Math.round(root.sw * 0.125)
-    implicitHeight: Math.round(root.sh * 0.695)
-    // полосы — плиткой из точки (mono-kurve-dot.png / @2x: квадрат 3 px и промежуток), а не Canvas: на кадр меняется только ширина
+    implicitHeight: root.kBars * 6
+    // полосы — плиткой из точки (mono-kurve-dot.png / @2x: точка 3,5×2,5 через 6 px, как у него 4×3 через 7 на 1080p;
+    // прозрачные пиксели — белые, а строки — по целым пикселям: иначе края точек темнели), а не Canvas: на кадр меняется только ширина
     // полос, рисует сцен-граф на GPU (Canvas 30 раз в секунду растеризовал ~1000 квадратов на CPU)
     Column {
       id: kurve
       anchors.fill: parent
-      readonly property real step: height / root.kBars
-      readonly property real blk: width / root.kBlocks
+      readonly property int step: 6
+      readonly property int blk: 6
       Repeater {
         model: root.kBars
         Item {
           required property int index
           width: kurve.width; height: kurve.step
           Image {
-            anchors.verticalCenter: parent.verticalCenter
+            y: 2
             width: Math.round((root.levels[index] || 0) * kurve.blk)
             visible: width > 0
             source: "mono-kurve-dot.png"   // и @2x — Qt берёт его сам на экране 2×; плитка = шаг блока, точка 3 px

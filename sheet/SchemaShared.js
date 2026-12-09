@@ -42,6 +42,10 @@ var PAGES = [
                 choice("reading.invert", "Invert", [opt("smart", "By area", { dflt: true }), opt("never", "Never"), opt("always", "Always")]),
                 slider("reading.texture", "Paper texture", 0, 2, 0.25, "", { dflt: 1 })
             ]),
+            // Mono: ЭЛТ-шейдер терминала (kitty) — его cool-retro-term; omarchy-mono-crt
+            section("Terminal", [
+                choice("mono.crt", "CRT shader", [opt("max", "Max", { dflt: true }), opt("medium", "Medium"), opt("eco", "Eco"), opt("always", "Always on"), opt("off", "Off")], { cap: "mono" })
+            ]),
             section("Tube", [
                 toggle("crt.on", "Screen filter", { dflt: true, cap: "crt" }),
                 crt("mono", "Phosphor tint", 0, 1, 0.05, 0.85),
@@ -298,11 +302,11 @@ var PAGES = [
         id: "shell", label: "Shell", icon: "",
         sections: [
             section("Parts of the rice", [
-                choice("w.settingsPanel", "Super+M", [opt("auto", "Auto"), opt("drawer", "Drawer"), opt("quick", "Quick"), opt("surface", "Surface"), opt("unit3", "Unit-3"), opt("bruteon", "Bruteon"), opt("yami", "Yami"), opt("cozytile", "Cozytile"), opt("rumda", "Rumda"), opt("glassring", "Glass ring"), opt("instrument", "Instrument"), opt("space", "Space"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy")]),
-                choice("w.dashStyle", "Dashboard", [opt("default", "Default"), opt("dotmatrix", "DOT-MATRIX"), opt("vitreus", "Vitreus"), opt("pencils", "Pencils"), opt("rumda", "Rumda"), opt("surface", "Surface"), opt("bruteon", "Bruteon"), opt("unit3", "Unit-3"), opt("yami", "Yami"), opt("cozytile", "Cozytile"), opt("glyph", "Glyph"), opt("space", "Space"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy")]),
+                choice("w.settingsPanel", "Super+M", [opt("auto", "Auto"), opt("drawer", "Drawer"), opt("quick", "Quick"), opt("surface", "Surface"), opt("unit3", "Unit-3"), opt("bruteon", "Bruteon"), opt("yami", "Yami"), opt("cozytile", "Cozytile"), opt("rumda", "Rumda"), opt("glassring", "Glass ring"), opt("instrument", "Instrument"), opt("space", "Space"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy"), opt("mono", "Mono")]),
+                choice("w.dashStyle", "Dashboard", [opt("default", "Default"), opt("dotmatrix", "DOT-MATRIX"), opt("vitreus", "Vitreus"), opt("pencils", "Pencils"), opt("rumda", "Rumda"), opt("surface", "Surface"), opt("bruteon", "Bruteon"), opt("unit3", "Unit-3"), opt("yami", "Yami"), opt("cozytile", "Cozytile"), opt("glyph", "Glyph"), opt("space", "Space"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy"), opt("mono", "Mono")]),
                 choice("w.powerStyle", "Power menu", [opt("auto", "Auto"), opt("edge", "Edge"), opt("glyph", "Glyph"), opt("cassini", "Cassini"), opt("cozytile", "Cozytile"), opt("dial", "Dial")]),
                 choice("w.clipboardPanel", "Clipboard", [opt("auto", "Auto"), opt("stock", "Stock"), opt("glyph", "Glyph")]),
-                choice("w.settingsSkin", "Settings sheet", [opt("auto", "Auto"), opt("space", "Space"), opt("vitreus", "Vitreus"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("rumda", "Rumda"), opt("yami", "Yami"), opt("bruteon", "Bruteon"), opt("cozytile", "Cozytile"), opt("surface", "Surface"), opt("unit3", "Unit-3"), opt("dotmatrix", "DOT-MATRIX"), opt("glyph", "Glyph"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy")]),
+                choice("w.settingsSkin", "Settings sheet", [opt("auto", "Auto"), opt("space", "Space"), opt("vitreus", "Vitreus"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("rumda", "Rumda"), opt("yami", "Yami"), opt("bruteon", "Bruteon"), opt("cozytile", "Cozytile"), opt("surface", "Surface"), opt("unit3", "Unit-3"), opt("dotmatrix", "DOT-MATRIX"), opt("glyph", "Glyph"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy"), opt("mono", "Mono")]),
                 choice("w.overviewStyle", "Overview", [opt("auto", "Auto"), opt("grid", "Grid"), opt("starmap", "3D star map"), opt("voyage", "Voyage"), opt("table", "Table"), opt("modern", "Modern")]),
                 toggle("w.bootIntro", "Boot animation on login")
             ]),

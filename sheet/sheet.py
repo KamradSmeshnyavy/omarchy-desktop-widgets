@@ -225,6 +225,11 @@ def state(keys):
         cur = (HOME / ".local/state/hypr/screen-shader")
         values["crt.on"] = cur.exists() and "retro-crt.frag" in cur.read_text()
         values.update({"filter." + k: v for k, v in (load_cmd(["omarchy-crt-filter", "--get"]) or {}).items()})
+    # Mono: ЭЛТ-шейдер терминала (omarchy-mono-crt) — у тем Mono
+    mono = load_cmd(["omarchy-mono-crt", "get"]) or {}
+    caps["mono"] = bool(mono.get("active"))
+    if mono.get("crt"):
+        values["mono.crt"] = mono["crt"]
     if any(k.startswith("reading.") for k in keys):
         rd = load(READING, {}) or {}
         values["reading.on"] = READING_ON.exists()
@@ -455,6 +460,9 @@ def setv(pairs):
         elif k.startswith("filter."):
             if v is not None:
                 filt_set += [k[7:], "1" if v is True else "0" if v is False else str(v)]
+        elif k == "mono.crt":
+            if v:
+                run("omarchy-mono-crt", str(v))
         elif k == "reading.on":
             run(str(CZ.parent.parent / "scripts/reading-mode.sh"), "on" if v else "off")
         elif k in READING_KEYS:
