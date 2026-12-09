@@ -6,7 +6,7 @@ import Quickshell.Services.UPower
 import Quickshell.Wayland
 
 // Дашборд Mono — его HUD в духе YoRHa (agridyne/dotfiles-dt; своё, по его скриншоту), развёрнутый на весь экран:
-// шапка BUNKER_LINK / UNIT_ID и время; три острова со стальными полосами — SYSTEM_CORE (машина, ядро, аптайм, CPU,
+// шапка BUNKER_LINK / UNIT_ID и время; три карточки в духе его Control Station — SYSTEM_CORE (машина, ядро, аптайм, CPU,
 // GPU и полосы нагрузки «[|||....]» с графиками CPU / RAM), PROCESS_TABLE (шесть самых прожорливых процессов),
 // RELAY / POWER / AUDIO_FEED (сеть, батарея, сейчас играет); внизу — бегущий лог и [ ALL SYSTEMS NOMINAL ].
 // Клавиши: пробел — пауза, ← / → — трек, Esc и клик мимо — закрыть. Опрос — только пока открыт.
@@ -17,7 +17,6 @@ PanelWindow {
   readonly property string mono: "JetBrainsMono Nerd Font"
   readonly property color ink: "#f2f2f3"
   readonly property color dim: Qt.rgba(0.95, 0.95, 0.95, 0.45)
-  readonly property color edge: "#1f4163"
 
   property real t: 0
   visible: t > 0.001
@@ -126,9 +125,7 @@ PanelWindow {
     id: isl
     property string title: ""
     default property alias content: inner.data
-    Rectangle { width: parent.width; height: 3; color: win.edge }
-    Rectangle { y: parent.height - 3; width: parent.width; height: 3; color: win.edge }
-    Rectangle { y: 4; width: parent.width; height: parent.height - 8; radius: 4; color: Qt.rgba(0.118, 0.118, 0.125, 0.94); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.08) }
+    Rectangle { anchors.fill: parent; radius: 8; color: Qt.rgba(0.118, 0.118, 0.125, 0.95); border.width: 1; border.color: "#38383a" }
     MouseArea { anchors.fill: parent }
     Text { x: 18; y: 16; text: isl.title; color: win.ink; font.family: win.mono; font.pixelSize: 13; font.bold: true }
     Rectangle { x: 18; y: 38; width: parent.width - 36; height: 1; color: Qt.rgba(1, 1, 1, 0.2) }

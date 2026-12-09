@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 
-// Плеер Mono: остров со стальными полосами 440 × 170 (как острова его панелей), обложка в ч/б слева, строки HUD
+// Плеер Mono: карточка 440 × 170 в духе его Control Station (рамка #38383a, углы 8), обложка в ч/б слева, строки HUD
 // «AUDIO_FEED : STREAMING», «TRACK_ID : …», «SOURCE : …», справа по краю — блоки Kurve (его визуализатор, «Blocks»),
 // прогресс «[||||||.......]» и ячейки [ << ] [ || ] [ >> ]. JetBrains Mono, только серый.
 PlayerBase {
@@ -12,11 +12,9 @@ PlayerBase {
   readonly property color dimInk: Qt.rgba(0.95, 0.95, 0.95, 0.45)
   function bars(v, n) { var k = Math.round(Math.max(0, Math.min(1, v)) * n); return "[" + "|".repeat(k) + ".".repeat(n - k) + "]" }
 
-  Rectangle { width: parent.width; height: 3; color: "#1f4163" }
-  Rectangle { y: parent.height - 3; width: parent.width; height: 3; color: "#1f4163" }
   Rectangle {
-    y: 4; width: parent.width; height: parent.height - 8; radius: 4
-    color: Qt.rgba(0.118, 0.118, 0.125, 0.95); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.08)
+    anchors.fill: parent; radius: 8
+    color: Qt.rgba(0.118, 0.118, 0.125, 0.97); border.width: 1; border.color: "#38383a"
 
     // обложка в ч/б
     Rectangle {

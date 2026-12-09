@@ -369,7 +369,8 @@ Item {
     && (playing || flag("visualizerIdle"))
   readonly property string cavaConfig: [
     "[general]", "bars = " + bars, "framerate = 30", "sleep_timer = 2",
-    "[input]", "method = pipewire", "source = auto",
+    // source = auto у pipewire слушает не вывод (одни нули) — имя устройства вывода подставляется при запуске
+    "[input]", "method = pipewire", "source = @SINK@",
     "[output]", "method = raw", "raw_target = /dev/stdout", "data_format = ascii",
     "ascii_max_range = 100", "bar_delimiter = 59", "frame_delimiter = 10",
     "[smoothing]", "noise_reduction = 77", ""
@@ -378,7 +379,8 @@ Item {
   Process {
     id: cava
     running: root.cavaWanted
-    command: ["bash", "-c", "exec cava -p <(printf '%s' \"$1\")", "omarchy-widgets-cava", root.cavaConfig]
+    command: ["bash", "-c", "src=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/.*node.name = \"\\(.*\\)\"/\\1/p' | head -1); " +
+      "exec cava -p <(printf '%s' \"${1//@SINK@/${src:-auto}}\")", "omarchy-widgets-cava", root.cavaConfig]
     onRunningChanged: if (!running) root.levels = []
     stdout: SplitParser {
       onRead: data => {

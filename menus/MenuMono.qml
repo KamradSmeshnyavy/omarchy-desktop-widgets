@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
@@ -112,12 +113,23 @@ MenuBase {
         spacing: 8
         Card {
           width: main.width - 50; height: 42
-          Rectangle {
+          // аватар: ~/.face, без него — кадр с девушкой в VR-шлеме (как у него), круглой маской
+          Item {
+            id: pic
             x: 8; anchors.verticalCenter: parent.verticalCenter
-            width: 28; height: 28; radius: 14; color: "#3a3a3c"; clip: true
+            width: 28; height: 28
+            visible: false
+            layer.enabled: true
             Image { id: face; anchors.fill: parent; source: "file://" + Quickshell.env("HOME") + "/.face"; fillMode: Image.PreserveAspectCrop; visible: status === Image.Ready }
-            Text { anchors.centerIn: parent; visible: face.status !== Image.Ready; text: m.userName.charAt(0).toUpperCase(); color: m.ink; font.family: m.mono; font.pixelSize: 13 }
+            Image {
+              anchors.fill: parent; visible: face.status !== Image.Ready
+              source: "file://" + Quickshell.env("HOME") + "/.config/omarchy/themes/mono-dark/backgrounds/0r-still.jpg"
+              sourceClipRect: Qt.rect(1170, 380, 900, 900)
+              fillMode: Image.PreserveAspectCrop
+            }
           }
+          Rectangle { id: picMask; anchors.fill: pic; radius: 14; visible: false; layer.enabled: true }
+          MultiEffect { anchors.fill: pic; source: pic; maskEnabled: true; maskSource: picMask }
           Column {
             x: 44; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 52

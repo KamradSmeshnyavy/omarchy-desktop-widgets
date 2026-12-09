@@ -19,6 +19,9 @@ Scope {
   required property var host
   readonly property bool on: host.value("monoDesk") === true || (host.value("monoDesk") !== false && host.rice === "mono")
   readonly property string font: "JetBrainsMono Nerd Font"
+  // размеры HUD — здесь, а не в hud: вложенные компоненты (L, Dash) видят только корень файла
+  readonly property int hudFs: Math.max(8, Math.round(Math.min((host.focusedScreen ? host.focusedScreen.height : 900) * 0.0111, (host.focusedScreen ? host.focusedScreen.width : 1440) * 0.00625)))
+  readonly property real hudW: (host.focusedScreen ? host.focusedScreen.width : 1440) * 0.246
 
   // ── данные HUD: раз в 2 с, только пока стол Mono включён ──
   property real cpu: 0
@@ -75,13 +78,15 @@ Scope {
   readonly property bool playing: Mpris.players.values.some(function(p) { return p.isPlaying })
   property var levels: []
   // как на его видео: полосы через каждые ~7 px по всей высоте экрана, квадратные блоки до ~17 % ширины
-  readonly property int kBars: Math.max(40, Math.round((host.focusedScreen ? host.focusedScreen.height : 900) / 7))
+  readonly property int kBars: 2 * Math.max(20, Math.round((host.focusedScreen ? host.focusedScreen.height : 900) / 14))  // cava: в стерео только чётное
   readonly property int kBlocks: 34
   Process {
     id: cava
     running: root.on && root.playing
-    command: ["bash", "-c", "exec cava -p <(printf '%s' \"$1\")", "omarchy-mono-kurve",
-      ["[general]", "bars = " + root.kBars, "framerate = 30", "[input]", "method = pipewire", "source = auto",
+    // source = auto у pipewire слушает не вывод (одни нули) — берём имя текущего устройства вывода
+    command: ["bash", "-c", "src=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/.*node.name = \"\\(.*\\)\"/\\1/p' | head -1); " +
+      "exec cava -p <(printf '%s' \"${1//@SINK@/${src:-auto}}\")", "omarchy-mono-kurve",
+      ["[general]", "bars = " + root.kBars, "framerate = 30", "[input]", "method = pipewire", "source = @SINK@",
        "[output]", "method = raw", "raw_target = /dev/stdout", "data_format = ascii", "ascii_max_range = " + root.kBlocks,
        "bar_delimiter = 59", "frame_delimiter = 10", "[smoothing]", "noise_reduction = 70", ""].join("\n")]
     onRunningChanged: if (!running) { root.levels = []; kurve.requestPaint() }
@@ -98,45 +103,35 @@ Scope {
     return [0, 1, 2, 3, 4, 5].map(function(i) { return Number(s.charAt(i)) })
   }
 
-  // ── бегущий лог HUD ──
-  readonly property var logLines: ["> DEPLOYING_WIDE_HUD_MATRIX...", "> MEM_STREAM: %HEX%", "> NO_ERRORS_DETECTED",
-    "> SYNCING_BLACK_BOX...", "> SCANNING_SECTOR %SEC%", "> POD_LINK: STABLE", "> CACHE_FLUSH: OK"]
-  property var log: ["> DEPLOYING_WIDE_HUD_MATRIX...", "> MEM_STREAM: A6 66 14 AD FC 18", "> NO_ERRORS_DETECTED"]
-  property string typing: ""
-  property string target: ""
-  property int pick: 0
-  function hex() { var o = []; for (var i = 0; i < 6; i++) o.push(("0" + Math.floor(Math.random() * 256).toString(16).toUpperCase()).slice(-2)); return o.join(" ") }
-  Timer {
-    interval: root.typing.length < root.target.length ? 45 : 2600
-    repeat: true
-    running: root.on
-    onTriggered: {
-      if (root.typing.length < root.target.length) { root.typing = root.target.slice(0, root.typing.length + 1); return }
-      if (root.target !== "") root.log = root.log.slice(1).concat([root.target])
-      root.pick = (root.pick + 1 + Math.floor(Math.random() * 3)) % root.logLines.length
-      root.target = root.logLines[root.pick].replace("%HEX%", root.hex()).replace("%SEC%", String(Math.floor(Math.random() * 90) + 10))
-      root.typing = ""
-    }
-  }
-  // как у него: спиннер в [ | ] крутится, программа пода и строка статуса время от времени меняются
+  // ── HUD как на его видео: значения «живут» ~5 раз в секунду (спиннер, SIGNAL_STR, MEM_STREAM, BLACK_BOX_SYNC),
+  // POD_PROG и статус иногда меняются, блок нагрузки изредка гаснет на кадр; лог из трёх строк — неподвижный ──
   readonly property var spins: ["|", "/", "-", "\\"]
   property int spinI: 0
   readonly property string spin: spins[spinI]
-  Timer { interval: 250; repeat: true; running: root.on; onTriggered: root.spinI = (root.spinI + 1) % 4 }
-  readonly property var pods: ["R010: LASER", "A060: P-SHIELD", "R020: MIRAGE", "A080: WIRE"]
-  readonly property var statuses: ["ALL SYSTEMS NOMINAL", "CRITICAL CHECK REQUIRED", "ALL SYSTEMS NOMINAL", "SCAN IN PROGRESS"]
-  property string pod: pods[0]
-  property string status: statuses[1]
+  property real sigJit: 0
+  property string memHex: "A6 66 14 AD FC 18"
+  property real boxSync: 99.3
+  property bool loadDim: false
+  function hex() { var o = []; for (var i = 0; i < 6; i++) o.push(("0" + Math.floor(Math.random() * 256).toString(16).toUpperCase()).slice(-2)); return o.join(" ") }
   Timer {
-    interval: 9000; repeat: true; running: root.on
+    interval: 200; repeat: true; running: root.on
     onTriggered: {
-      root.pod = root.pods[Math.floor(Math.random() * root.pods.length)]
-      root.status = root.statuses[Math.floor(Math.random() * root.statuses.length)]
+      root.spinI = (root.spinI + 1) % 4
+      root.sigJit = Math.random()
+      root.memHex = root.hex()
+      root.boxSync = 98.5 + Math.random() * 1.4
+      root.loadDim = Math.random() < 0.12
     }
   }
+  readonly property var pods: ["R010: LASER", "A060: P-SHIELD", "R050: SPEAR", "A080: WIRE"]
+  readonly property var statuses: ["CRITICAL CHECK REQUIRED", "ALL SYSTEMS NOMINAL"]
+  property string pod: pods[0]
+  property string status: statuses[0]
+  Timer { interval: 1300; repeat: true; running: root.on; onTriggered: if (Math.random() < 0.35) root.pod = root.pods[Math.floor(Math.random() * root.pods.length)] }
+  Timer { interval: 12000; repeat: true; running: root.on; onTriggered: root.status = root.statuses[Math.floor(Math.random() * root.statuses.length)] }
   readonly property bool alert: cpu > 0.85 || ram > 0.9 || tCpu > 90
   function bar(v) {
-    if (v < 0) return "[ ---------- ]"
+    if (v < 0) return "[.............]"
     var n = Math.round(Math.max(0, Math.min(1, v)) * 13)
     return "[" + "|".repeat(n) + ".".repeat(13 - n) + "]"
   }
@@ -199,76 +194,81 @@ Scope {
       }
     }
 
-    // ── HUD ──
-    Column {
+    // ── HUD (его YoRHa HUD + Thermal Monitor): ширина ~24,5 % экрана от 73,75 %, края обрезают длинные строки ──
+    Item {
       id: hud
       x: win.width * 0.7375
-      y: win.height * 0.4
-      spacing: 2
-      readonly property int fs: Math.max(9, Math.round(win.height * 0.0112))
-      Row {
-        spacing: hud.fs * 2.5
-        Column {
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "BUNKER_LINK : " + (root.signal >= 0 ? "ESTABLISHED [ " + root.spin + " ]" : "LOST [ - ]"); font.bold: true }
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "SIGNAL_STR  : " + (root.signal >= 0 ? root.signal + "." + (Math.round(root.now.getSeconds() * 1.7) % 10) + "%" : "--") }
-        }
-        Column {
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "UNIT_ID  : 2B_MODEL_S" }
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "POD_PROG : " + root.pod }
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "STATUS   : " + (root.alert ? "OVERLOAD" : "ANALYZING" + ".".repeat(root.now.getSeconds() % 4)); opacity: 0.45 }
-        }
+      y: win.height * 0.398
+      width: root.hudW
+      height: fs * 25
+      clip: true
+      readonly property int fs: root.hudFs
+      readonly property real lh: fs * 1.25
+      component L: Text {
+        property bool faint: false
+        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: root.hudFs
+        color: faint ? Qt.rgba(0.95, 0.95, 0.96, 0.42) : "#f0f0f1"
+        style: Text.Raised; styleColor: "#66000000"
       }
-      Item { width: 1; height: hud.fs * 0.6 }
-      Text { text: "-".repeat(60); color: Qt.rgba(1, 1, 1, 0.3); font.family: root.font; font.pixelSize: hud.fs; font.letterSpacing: 1 }
-      Item { width: 1; height: hud.fs * 0.6 }
-      Row {
-        spacing: hud.fs * 1.5
-        Column {
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "CPU_LOAD : " + root.bar(root.cpu) + root.pct(root.cpu) + "%" }
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "RAM_USE  : " + root.bar(root.ram) + root.pct(root.ram) + "%" }
-        }
-        Column {
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "VRAM_USED: " + root.bar(root.vram) + root.pct(root.vram) }
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "GPU_LOAD : " + root.bar(root.gpu) + root.pct(root.gpu) }
-        }
+      component Dash: Text {
+        width: root.hudW
+        clip: true
+        text: "- ".repeat(80)
+        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: root.hudFs * 0.8
+        color: Qt.rgba(1, 1, 1, 0.28)
       }
-      Item { width: 1; height: hud.fs * 0.6 }
-      Text { text: "-".repeat(60); color: Qt.rgba(1, 1, 1, 0.3); font.family: root.font; font.pixelSize: hud.fs; font.letterSpacing: 1 }
-      Item { width: 1; height: hud.fs * 0.4 }
-      Row {
-        spacing: hud.fs * 1.5
-        Column {
-          Repeater {
-            model: root.log
-            Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; required property string modelData; text: modelData; opacity: 0.4 }
-          }
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: root.typing + (root.now.getSeconds() % 2 ? "_" : " "); opacity: 0.6 }
-        }
-        Column {
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "BLACK_BOX_SYNC : 99." + (root.now.getSeconds() % 10) + "%"; opacity: 0.4 }
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "LOGICAL_VIRUS  : " + (root.alert ? "DETECTED" : "CLEAR"); opacity: 0.4 }
-          Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs; text: "RELAY_STATION  : ORBITAL"; opacity: 0.4 }
-        }
+
+      // связь и под
+      L { y: 0; text: "BUNKER_LINK : " + (root.signal >= 0 ? "ESTABLISHED [ " + root.spin + " ]" : "LOST [ - ]"); font.bold: true }
+      L { y: hud.lh; text: "SIGNAL_STR  : " + (root.signal >= 0 ? (97.4 + root.sigJit * 2.5).toFixed(1) + "%" : "--") }
+      Column {
+        anchors.right: parent.right
+        L { text: "UNIT_ID   : 2B_MODEL_S" }
+        L { text: "POD_PROG  : " + root.pod }
+        L { text: "STATUS    : " + (root.alert ? "OVERLOAD" : "ANALYZING..."); faint: true }
       }
-      Item { width: 1; height: hud.fs * 0.8 }
-      Text {
-        font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; font.pixelSize: hud.fs
+      Dash { y: hud.lh * 3.6 }
+
+      // нагрузка: изредка гаснет на кадр
+      Item {
+        y: hud.lh * 5.2
+        width: hud.width; height: hud.lh * 2
+        opacity: root.loadDim ? 0.35 : 1
+        L { y: 0; text: "CPU_LOAD : " + root.bar(root.cpu) + root.pct(root.cpu) + "%" }
+        L { y: hud.lh; text: "RAM_USE  : " + root.bar(root.ram) + root.pct(root.ram) + "%" }
+        L { x: hud.width * 0.508; y: 0; text: "VRAM_USED: " + root.bar(root.vram) + root.pct(root.vram) + (root.vram >= 0 ? "%" : "") }
+        L { x: hud.width * 0.508; y: hud.lh; text: "GPU_LOAD : " + root.bar(root.gpu) + root.pct(root.gpu) + (root.gpu >= 0 ? "%" : "") }
+      }
+      Dash { y: hud.lh * 7.6 }
+      Rectangle { x: hud.width * 0.585; y: hud.lh * 7.45; width: 1; height: hud.lh * 0.55; color: Qt.rgba(1, 1, 1, 0.6) }
+
+      // неподвижный лог и чёрный ящик (обрезается краем, как у него «ORBITA…»)
+      L { y: hud.lh * 9.3; text: "> DEPLOYING_WIDE_HUD_MATRIX..."; faint: true }
+      L { y: hud.lh * 10.3; text: "> MEM_STREAM: " + root.memHex; faint: true }
+      L { y: hud.lh * 11.3; text: "> NO_ERRORS_DETECTED"; faint: true }
+      L { x: hud.width * 0.645; y: hud.lh * 9.3; text: "BLACK_BOX_SYNC : " + root.boxSync.toFixed(1) + "%"; faint: true }
+      L { x: hud.width * 0.645; y: hud.lh * 10.3; text: "LOGICAL_VIRUS  : " + (root.alert ? "DETECTED" : "CLEAR"); faint: true }
+      L { x: hud.width * 0.645; y: hud.lh * 11.3; text: "RELAY_STATION  : ORBITAL"; faint: true }
+
+      L {
         anchors.horizontalCenter: parent.horizontalCenter
+        y: hud.lh * 13.1
         text: "[ " + (root.alert ? "WARNING: SYSTEM STRAIN" : root.status) + " ]"
         font.bold: true
       }
-      Item { width: 1; height: hud.fs * 1.2 }
+
       // Thermal Monitor
       Row {
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: hud.fs * 3
+        y: hud.lh * 15.4
+        spacing: hud.fs * 2.2
         Repeater {
           model: [{ v: root.tCpu, n: "CPU Temperature" }, { v: root.tGpu, n: "GPU Temperature" }]
           Column {
             required property var modelData
             visible: modelData.v >= 0
-            Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(modelData.v) + " °C"; font.pixelSize: hud.fs * 0.85 }
-            Text { font.family: root.font; color: "#f2f2f3"; style: Text.Raised; styleColor: "#80000000"; anchors.horizontalCenter: parent.horizontalCenter; text: modelData.n; font.pixelSize: hud.fs * 0.6; opacity: 0.7 }
+            L { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(modelData.v) + " °C"; font.pixelSize: hud.fs * 0.8 }
+            L { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.n; font.pixelSize: hud.fs * 0.62; faint: true }
           }
         }
       }
