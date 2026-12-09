@@ -38,6 +38,7 @@ Scope {
         if (text.trim() !== "new") return
         if (boot.host.rice === "modern") boot.play(1800)
         else if (boot.host.rice === "angelos") return  // у AngelOS — его же загрузка с CD (BootScreen в хосте angelOS)
+        else if (boot.host.rice === "mono") return     // у Mono — своя заставка (BootMono.qml)
         else Quickshell.execDetached([boot.transition, "boot", boot.host.rice])
       }
     }

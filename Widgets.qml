@@ -172,7 +172,7 @@ Item {
     "fantasy":   { settingsSkin: "fantasy", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "fantasy", powerStyle: "edge", clipboardPanel: "stock" },
     "angelos":   { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "angelos", powerStyle: "edge", clipboardPanel: "stock" },
     // Mono: Super+M — его KDE Control Station (menus/MenuMono.qml)
-    "mono":      { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "mono", powerStyle: "edge", clipboardPanel: "stock" }
+    "mono":      { settingsSkin: "mono", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "mono", powerStyle: "edge", clipboardPanel: "stock" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -439,7 +439,7 @@ Item {
   property string sheetSkin: "space"
   readonly property var sheetFiles: ({ space: "Sheet", vitreus: "Sheet", crt: "SheetCrt", modern: "SheetModern", rumda: "SheetRumda",
     yami: "SheetYami", bruteon: "SheetBrute", cozytile: "SheetCozy", surface: "SheetSurface", unit3: "SheetUnit3",
-    dotmatrix: "SheetDots", glyph: "SheetGlyph", quest: "SheetQuest", room: "SheetRoom", handheld: "SheetHh", fantasy: "SheetFx" })
+    dotmatrix: "SheetDots", glyph: "SheetGlyph", quest: "SheetQuest", room: "SheetRoom", handheld: "SheetHh", fantasy: "SheetFx", mono: "SheetMono" })
   function skinNow() {
     var v = String(value("settingsSkin") || "auto")
     if (v === "auto") v = String(partFor("settingsSkin") || "space")
@@ -503,7 +503,7 @@ Item {
     function timerDismiss(): void { timerState.dismiss() }
     function alarmSet(hhmm: string): void { timerState.setAlarm(hhmm) }
     function alarmToggle(): void { timerState.toggleAlarm() }
-    function bootIntro(): void { if (root.rice === "modern") bootModern.play(600); else Quickshell.execDetached([bootModern.transition, "boot", root.rice]) }
+    function bootIntro(): void { if (root.rice === "modern") bootModern.play(600); else if (root.rice === "mono") bootMono.play(); else Quickshell.execDetached([bootModern.transition, "boot", root.rice]) }
     function closeOverview(): void { root.overviewOpen = false }
     function toggleEdit(): void { root.editMode = !root.editMode }
     // Shot: скриншот / запись области, окна или экрана с правкой снимка
@@ -638,6 +638,11 @@ Item {
   // заставка Modern при входе в сеанс (раз за вход, bootIntro)
   BootModern {
     id: bootModern
+    host: root
+  }
+  // заставка Mono при входе (в духе его Plymouth dotLock; BootMono.qml)
+  BootMono {
+    id: bootMono
     host: root
   }
 

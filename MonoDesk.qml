@@ -21,6 +21,8 @@ Scope {
   readonly property string font: "JetBrainsMono Nerd Font"
   // размеры HUD — здесь, а не в hud: вложенные компоненты (L, Dash) видят только корень файла
   readonly property int hudFs: Math.max(8, Math.round(Math.min((host.focusedScreen ? host.focusedScreen.height : 900) * 0.0111, (host.focusedScreen ? host.focusedScreen.width : 1440) * 0.00625)))
+  readonly property real sw: host.focusedScreen ? host.focusedScreen.width : 1440
+  readonly property real sh: host.focusedScreen ? host.focusedScreen.height : 900
   readonly property real hudW: (host.focusedScreen ? host.focusedScreen.width : 1440) * 0.246
 
   // ── данные HUD: раз в 2 с, только пока стол Mono включён ──
@@ -77,9 +79,11 @@ Scope {
   // ── Kurve: cava, только пока что-то играет ──
   readonly property bool playing: Mpris.players.values.some(function(p) { return p.isPlaying })
   property var levels: []
+  property string lastRaw: ""
+  property bool audible: false
   // как на его видео: полосы через каждые ~7 px по всей высоте экрана, квадратные блоки до ~17 % ширины
-  readonly property int kBars: 2 * Math.max(20, Math.round((host.focusedScreen ? host.focusedScreen.height : 900) / 14))  // cava: в стерео только чётное
-  readonly property int kBlocks: 34
+  readonly property int kBars: 2 * Math.max(20, Math.round(sh * 0.695 / 5.6 / 2))  // как у него: ~5,6 px на полосу; cava в стерео — только чётное
+  readonly property int kBlocks: 32  // шаг блока у плитки — 5,5–6 px, ширина полосы = уровень × шаг
   Process {
     id: cava
     running: root.on && root.playing
@@ -89,9 +93,16 @@ Scope {
       ["[general]", "bars = " + root.kBars, "framerate = 30", "[input]", "method = pipewire", "source = @SINK@",
        "[output]", "method = raw", "raw_target = /dev/stdout", "data_format = ascii", "ascii_max_range = " + root.kBlocks,
        "bar_delimiter = 59", "frame_delimiter = 10", "[smoothing]", "noise_reduction = 70", ""].join("\n")]
-    onRunningChanged: if (!running) { root.levels = []; kurve.requestPaint() }
+    onRunningChanged: if (!running) { root.levels = []; root.lastRaw = ""; root.audible = false }
     stdout: SplitParser {
-      onRead: data => { root.levels = data.split(";").filter(function(x) { return x !== "" }).map(Number); kurve.requestPaint() }
+      // одинаковый кадр (в тишине cava шлёт одни нули) — не трогать: никаких пересчётов полос
+      onRead: data => {
+        if (data === root.lastRaw) return
+        root.lastRaw = data
+        var l = data.split(";").filter(function(x) { return x !== "" }).map(Number)
+        root.levels = l
+        root.audible = l.some(function(v) { return v > 0 })
+      }
     }
   }
 
@@ -137,47 +148,61 @@ Scope {
   }
   function pct(v) { return v < 0 ? " --" : ("  " + Math.round(v * 100)).slice(-3) }
 
-  PanelWindow {
-    id: win
-    visible: root.on
+  // Три маленьких окна вместо одного во весь экран: HUD обновляется 5 раз в секунду, и полноэкранный слой
+  // перерисовывался и композитился целиком (~3,7 % ядра); теперь каждое окно — только свой прямоугольник,
+  // а Kurve существует, только пока cava что-то слышит.
+  component DeskWin: PanelWindow {
     screen: root.host.focusedScreen
-    anchors { left: true; right: true; top: true; bottom: true }
+    anchors { left: true; top: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     mask: Region {}
     WlrLayershell.namespace: "omarchy-mono-desk"
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+  }
 
-    // ── Kurve: полосы горизонтальные, растут от левого края ──
-    Canvas {
+  // ── Kurve: полосы горизонтальные, растут от левого края, от 3,5 % до 73 % высоты (как у него) ──
+  DeskWin {
+    visible: root.on && root.audible
+    margins.top: Math.round(root.sh * 0.035)
+    implicitWidth: Math.round(root.sw * 0.125)
+    implicitHeight: Math.round(root.sh * 0.695)
+    // полосы — плиткой из точки (mono-kurve-dot.png / @2x: квадрат 3 px и промежуток), а не Canvas: на кадр меняется только ширина
+    // полос, рисует сцен-граф на GPU (Canvas 30 раз в секунду растеризовал ~1000 квадратов на CPU)
+    Column {
       id: kurve
-      x: 0; y: 34
-      width: win.width * 0.17; height: win.height - 34 - 34
-      onPaint: {
-        var c = getContext("2d")
-        c.reset()
-        var lv = root.levels
-        if (!lv.length) return
-        c.fillStyle = "#ffffff"
-        var step = height / root.kBars, bw = Math.max(2, Math.round(step * 0.45))
-        var blk = width / root.kBlocks, bl = bw
-        for (var i = 0; i < lv.length; i++) {
-          var y = Math.round(i * step + (step - bw) / 2)
-          for (var b = 0; b < lv[i]; b++) {
-            // квадратные точки-блоки, как у него на видео
-            c.fillRect(Math.round(b * blk), y, bl, bw)
+      anchors.fill: parent
+      readonly property real step: height / root.kBars
+      readonly property real blk: width / root.kBlocks
+      Repeater {
+        model: root.kBars
+        Item {
+          required property int index
+          width: kurve.width; height: kurve.step
+          Image {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.round((root.levels[index] || 0) * kurve.blk)
+            visible: width > 0
+            source: "mono-kurve-dot.png"   // и @2x — Qt берёт его сам на экране 2×; плитка = шаг блока, точка 3 px
+            fillMode: Image.TileHorizontally
+            smooth: false
           }
         }
       }
     }
+  }
 
-    // ── двоичные часы ──
+  // ── двоичные часы ──
+  DeskWin {
+    visible: root.on
+    margins.left: Math.round(root.sw * 0.045)
+    margins.top: Math.round(root.sh * 0.762)
+    implicitWidth: bcd.implicitWidth
+    implicitHeight: bcd.implicitHeight
     Grid {
       id: bcd
-      readonly property real d: Math.round(win.height * 0.036)
-      x: win.width * 0.045
-      y: win.height * 0.762
+      readonly property real d: Math.round(root.sh * 0.036)
       columns: 6
       spacing: Math.round(d * 0.1)
       Repeater {
@@ -189,16 +214,20 @@ Scope {
           readonly property bool lit: (root.digits[col] >> bit) & 1
           width: bcd.d; height: bcd.d; radius: bcd.d / 2
           color: lit ? "#e6e6e7" : Qt.rgba(0.62, 0.62, 0.63, 0.55)
-          Behavior on color { ColorAnimation { duration: 220 } }
         }
       }
     }
+  }
 
-    // ── HUD (его YoRHa HUD + Thermal Monitor): ширина ~24,5 % экрана от 73,75 %, края обрезают длинные строки ──
+  // ── HUD (его YoRHa HUD + Thermal Monitor): ширина ~24,5 % экрана от 73,75 %, края обрезают длинные строки ──
+  DeskWin {
+    visible: root.on
+    margins.left: Math.round(root.sw * 0.7375)
+    margins.top: Math.round(root.sh * 0.398)
+    implicitWidth: hud.width
+    implicitHeight: hud.height
     Item {
       id: hud
-      x: win.width * 0.7375
-      y: win.height * 0.398
       width: root.hudW
       height: fs * 25
       clip: true
