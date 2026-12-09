@@ -727,6 +727,9 @@ Item {
   readonly property alias timers: timerState
   // шкала громкости NieR у левого края (райс Unit-3 или nierVolume)
   NierVolume { host: root }
+  // райс Mono: стол (Kurve, двоичные часы, HUD) и нижняя панель-острова (monoDesk / monoDock в widgets.json)
+  MonoDesk { host: root }
+  MonoDock { host: root }
   LazyLoader {
     id: sheetLoader
     active: root.sheetOn
