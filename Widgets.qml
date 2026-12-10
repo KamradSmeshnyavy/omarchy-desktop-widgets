@@ -483,20 +483,23 @@ Item {
   }
   IpcHandler {
     target: "widgets"
-    function toggleDashboard(): void { root.dashboardOpen = !root.dashboardOpen }
-    function openDashboard(): void { root.dashboardOpen = true }
+    function toggleDashboard(): void { if (!root.brute("toggle", "dashboard")) root.dashboardOpen = !root.dashboardOpen }
+    function openDashboard(): void { if (!root.brute("open", "dashboard")) root.dashboardOpen = true }
     function closeDashboard(): void { root.dashboardOpen = false }
-    function toggleSettings(): void { root.settingsOpen = !root.settingsOpen }
-    function openSettings(): void { root.settingsOpen = true }
+    function toggleSettings(): void { if (!root.brute("toggle", "settings")) root.settingsOpen = !root.settingsOpen }
+    function openSettings(): void { if (!root.brute("open", "settings")) root.settingsOpen = true }
     function closeSettings(): void { root.settingsOpen = false }
     // Панель настроек сразу с раскрытым разделом: wifi | bt | audio.
-    function openSettingsSection(name: string): void { root.settingsSection = name; root.settingsOpen = true }
-    function togglePower(): void { root.powerOpen = !root.powerOpen }
-    function openPower(): void { root.powerOpen = true }
+    function openSettingsSection(name: string): void {
+      if (root.brute("open", ({ wifi: "wifi", bt: "bluetooth" })[name] || "settings")) return
+      root.settingsSection = name; root.settingsOpen = true
+    }
+    function togglePower(): void { if (!root.brute("toggle", "power")) root.powerOpen = !root.powerOpen }
+    function openPower(): void { if (!root.brute("open", "power")) root.powerOpen = true }
     function closePower(): void { root.powerOpen = false }
     function toggleOverview(): void { root.overviewOpen = !root.overviewOpen }
-    function toggleTasks(): void { root.tasksOpen = !root.tasksOpen }
-    function togglePlayer(): void { root.playerOpen = !root.playerOpen }
+    function toggleTasks(): void { if (!root.brute("toggle", "tasks")) root.tasksOpen = !root.tasksOpen }
+    function togglePlayer(): void { if (!root.brute("toggle", "nowplaying")) root.playerOpen = !root.playerOpen }
     function openOverview(): void { root.overviewOpen = true }
     function timerStart(minutes: string): void { timerState.start(Number(minutes)) }
     function timerCancel(): void { timerState.cancel() }
@@ -519,6 +522,7 @@ Item {
     function openPrefsPage(page: string): void { SheetUi.Ui.sheet = page; root.prefsOpen = true }
     // Clip: история буфера обмена (cliphist) в виде glyph-rice
     function clip(): void {
+      if (root.brute("toggle", "clipboard")) return
       if (root.value("clipboardPanel") === "glyph") glyphClip.toggle()
       else Quickshell.execDetached(["omarchy-shell", "shell", "toggle", "omarchy.clipboard"])
     }
@@ -633,6 +637,22 @@ Item {
     active: root.rice === "angelos"
     source: "file://" + Quickshell.env("HOME") + "/.local/share/omarchy-angelos/shell/modules/AngHost.qml"
     onStatusChanged: if (status === Loader.Error) console.warn("widgets: angelOS не загрузился — bash install.sh в omarchy-rices")
+  }
+
+  // Bruteon: оболочка Bruteon (Darkkal44, GPL-3.0) — его апплеты как есть (дашборд, настройки, Wi-Fi, Bluetooth,
+  // питание, задачи, буфер, поиск, обои, часы, плеер, переключатель окон) и IPC "bruteon". Код — omarchy-rices/bruteon/shell
+  // (vendor.py), грузится по одному пути ~/.local/share/omarchy-bruteon/shell (общие синглтоны). Клавиши Omarchy
+  // (Super+M, Super+Alt+D, Super+Escape, Super+Alt+M, Super+Ctrl+V) у этого райса открывают его апплеты — brute().
+  Loader {
+    id: bruteonHost
+    active: root.rice === "bruteon"
+    source: "file://" + Quickshell.env("HOME") + "/.local/share/omarchy-bruteon/shell/BruteHost.qml"
+    onStatusChanged: if (status === Loader.Error) console.warn("widgets: Bruteon не загрузился — bash install.sh в omarchy-rices")
+  }
+  // его апплет вместо нашей панели: true — забрал (стиль bruteon и хост загружен)
+  function brute(how, name) {
+    if (root.rice !== "bruteon" || !bruteonHost.item) return false
+    return bruteonHost.item[how](name)
   }
 
   // заставка Modern при входе в сеанс (раз за вход, bootIntro)
