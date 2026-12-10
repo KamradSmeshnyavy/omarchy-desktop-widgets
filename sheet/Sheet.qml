@@ -332,10 +332,14 @@ PanelWindow {
                     }
                 }
                 Pick {
+                    // у текущего райса — все его профили (rices.json → profiles и свои), у ещё не применённого — его запись
+                    readonly property bool own: (sheet.riceSel || sheet.riceNow) === sheet.riceNow && (StoreShared.lists.profiles || []).length > 0
                     label: "Variant"
-                    options: sheet.riceVariants(sheet.riceSel || sheet.riceNow).map(r => ({ v: r.value, l: r.label.split(" · ").pop() }))
-                    current: (sheet.riceVariants(sheet.riceSel || sheet.riceNow).find(r => String(r.value).split("/").pop().replace(/\.json$/, "") === StoreShared.active.preset) || {}).value
-                    onChose: v => StoreShared.act("rice", [v])
+                    options: own ? StoreShared.lists.profiles.map(p => ({ v: p.path, l: p.name }))
+                        : sheet.riceVariants(sheet.riceSel || sheet.riceNow).map(r => ({ v: r.value, l: r.label.split(" · ").pop() }))
+                    current: own ? (StoreShared.lists.profiles.find(p => p.id === StoreShared.active.preset) || {}).path
+                        : (sheet.riceVariants(sheet.riceSel || sheet.riceNow).find(r => String(r.value).split("/").pop().replace(/\.json$/, "") === StoreShared.active.preset) || {}).value
+                    onChose: v => StoreShared.act(own ? "profile" : "rice", [v])
                 }
             }
             Column {

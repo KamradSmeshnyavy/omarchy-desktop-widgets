@@ -36,8 +36,13 @@ Singleton {
     const vs = riceVariants(name)
     if (name !== riceNow && vs.length) StoreShared.act("rice", [vs[0].value])
   }
-  readonly property var variantOptions: riceVariants(riceNow).map(r => ({ v: r.value, l: r.label.split(" · ").pop() }))
-  readonly property var variantNow: (riceVariants(riceNow).find(r => presetOf(r) === StoreShared.active.preset) || {}).value
+  // вариант — профиль райса (rices.json → profiles и свои); профилей нет — его запись во вкладке «Райсы»
+  readonly property bool variantProfiles: (StoreShared.lists.profiles || []).length > 0
+  readonly property var variantOptions: variantProfiles ? StoreShared.lists.profiles.map(p => ({ v: p.path, l: p.name }))
+      : riceVariants(riceNow).map(r => ({ v: r.value, l: r.label.split(" · ").pop() }))
+  readonly property var variantNow: variantProfiles ? (StoreShared.lists.profiles.find(p => p.id === StoreShared.active.preset) || {}).path
+      : (riceVariants(riceNow).find(r => presetOf(r) === StoreShared.active.preset) || {}).value
+  function chooseVariant(v) { StoreShared.act(variantProfiles ? "profile" : "rice", [v]) }
   readonly property var barOptions: (StoreShared.lists.bars || []).filter(b => b.value !== "save").map(b => ({ v: b.value, l: b.label.replace(/^★ /, "") }))
   readonly property var barNow: ((StoreShared.lists.bars || []).find(b => b.cur) || {}).value
 

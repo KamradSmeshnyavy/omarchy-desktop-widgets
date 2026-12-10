@@ -72,7 +72,7 @@ Flickable {
       width: pg.colW + 20
       SkTitle { width: pg.colW; text: "Rice"; index: 0 }
       SkPick { width: pg.colW; label: "Rice"; dropdown: true; options: SheetCore.riceOptions; current: SheetCore.riceNow; onChose: v => SheetCore.chooseRice(v) }
-      SkPick { width: pg.colW; label: "Variant"; dropdown: true; options: SheetCore.variantOptions; current: SheetCore.variantNow; onChose: v => StoreShared.act("rice", [v]) }
+      SkPick { width: pg.colW; label: "Variant"; dropdown: true; options: SheetCore.variantOptions; current: SheetCore.variantNow; onChose: v => SheetCore.chooseVariant(v) }
       SkPick { width: pg.colW; label: "Bar"; dropdown: true; options: SheetCore.barOptions; current: SheetCore.barNow; onChose: v => StoreShared.act("bar", [v]) }
       Item { width: 1; height: 6 }
       SkLabel { width: pg.colW; height: 18; text: "Theme  " + (SheetCore.theme || "—"); faint: true; font.pixelSize: Math.max(9, Sk.n("size", 12) - 2) }
