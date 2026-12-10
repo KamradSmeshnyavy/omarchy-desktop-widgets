@@ -486,12 +486,13 @@ Item {
     function toggleDashboard(): void { if (!root.brute("toggle", "dashboard")) root.dashboardOpen = !root.dashboardOpen }
     function openDashboard(): void { if (!root.brute("open", "dashboard")) root.dashboardOpen = true }
     function closeDashboard(): void { root.dashboardOpen = false }
-    function toggleSettings(): void { if (!root.brute("toggle", "settings")) root.settingsOpen = !root.settingsOpen }
-    function openSettings(): void { if (!root.brute("open", "settings")) root.settingsOpen = true }
+    function toggleSettings(): void { root.settingsOpen = !root.settingsOpen }
+    function openSettings(): void { root.settingsOpen = true }
     function closeSettings(): void { root.settingsOpen = false }
     // Панель настроек сразу с раскрытым разделом: wifi | bt | audio.
     function openSettingsSection(name: string): void {
-      if (root.brute("open", ({ wifi: "wifi", bt: "bluetooth" })[name] || "settings")) return
+      var bn = ({ wifi: "wifi", bt: "bluetooth" })[name]
+      if (bn && root.brute("open", bn)) return
       root.settingsSection = name; root.settingsOpen = true
     }
     function togglePower(): void { if (!root.brute("toggle", "power")) root.powerOpen = !root.powerOpen }
@@ -642,7 +643,8 @@ Item {
   // Bruteon: оболочка Bruteon (Darkkal44, GPL-3.0) — его апплеты как есть (дашборд, настройки, Wi-Fi, Bluetooth,
   // питание, задачи, буфер, поиск, обои, часы, плеер, переключатель окон) и IPC "bruteon". Код — omarchy-rices/bruteon/shell
   // (vendor.py), грузится по одному пути ~/.local/share/omarchy-bruteon/shell (общие синглтоны). Клавиши Omarchy
-  // (Super+M, Super+Alt+D, Super+Escape, Super+Alt+M, Super+Ctrl+V) у этого райса открывают его апплеты — brute().
+  // (Super+Alt+D, Super+Escape, Super+Alt+M, Super+Ctrl+V, Wi-Fi / Bluetooth) у этого райса открывают его апплеты — brute();
+  // Super+M — своя доска стикеров (menus/MenuBrute.qml), Super+Alt+I — его облик панели настроек (sheet/SheetBrute.qml).
   Loader {
     id: bruteonHost
     active: root.rice === "bruteon"

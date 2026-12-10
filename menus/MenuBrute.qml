@@ -6,17 +6,28 @@ import Quickshell
 // «падает» на свою тень (сдвиг на 5 px, тень пропадает) и встаёт обратно; разделы Wi-Fi / Bluetooth / Sound раскрываются
 // большой карточкой посреди доски, остальные плитки разъезжаются к краям и бледнеют. Клавиатура: стрелки / Tab / Enter
 // (KeyNav), Esc — закрыть карточку, потом меню.
+// Цвета — его Theme из перенесённой оболочки (адаптер BrutePalette.qml в ~/.local/share/omarchy-bruteon/shell): доска —
+// его panel (крем или уголь), обводка и тень — его line / shadow, плитки — его пастели с текстом textOn; шапка — как у
+// его панелей (плитка-значок, заголовок, клавиша ✕, тонкая линия). Без его кода — цвета темы и прежняя пастель.
 MenuBase {
   id: m
   body: sbody
-  readonly property color ink: host ? host.foreground : "#161110"
-  readonly property color paper: host ? host.background : "#efe0d6"
+  Loader { id: pal; source: "file://" + Quickshell.env("HOME") + "/.local/share/omarchy-bruteon/shell/BrutePalette.qml" }
+  readonly property var p: pal.item
+  readonly property color text: p ? p.ink : (host ? host.foreground : "#161110")
+  readonly property color paper: p ? p.panel : (host ? host.background : "#efe0d6")
+  readonly property color ink: p ? p.line : text          // обводка
+  readonly property color shade: p ? p.shadow : ink       // жёсткая тень
   readonly property bool dark: 0.299 * paper.r + 0.587 * paper.g + 0.114 * paper.b < 0.5
   function mix(a, c, t) { return Qt.rgba(a.r + (c.r - a.r) * t, a.g + (c.g - a.g) * t, a.b + (c.b - a.b) * t, 1) }
-  readonly property color card: dark ? mix(paper, ink, 0.07) : mix(paper, Qt.color("#ffffff"), 0.35)
+  readonly property color card: p ? p.base : (dark ? mix(paper, text, 0.07) : mix(paper, Qt.color("#ffffff"), 0.35))
+  readonly property real depth: p ? p.shadowScale : 1
+  function on(c) { return p ? p.textOn(c) : "#161110" }
   readonly property color dk: "#161110"
   readonly property string mono: Qt.fontFamilies().indexOf("JetBrainsMono Nerd Font") !== -1 ? "JetBrainsMono Nerd Font" : "monospace"
-  readonly property var pastel: ({ peach: "#ffb77a", salmon: "#ffb3a1", green: "#c5e1a5", pink: "#ffcbd5", lavender: "#dcc4ec", blue: "#90caf9", yellow: "#ffd98a", white: "#fbf5f1" })
+  readonly property var pastel: p ? ({ peach: p.peach, salmon: p.rose, green: p.mint, pink: p.mix(p.rose, p.lavender, 0.5), lavender: p.lavender,
+                                      blue: p.mix(p.lavender, p.mint, 0.35), yellow: p.yellow, white: p.base })
+                                  : ({ peach: "#ffb77a", salmon: "#ffb3a1", green: "#c5e1a5", pink: "#ffcbd5", lavender: "#dcc4ec", blue: "#90caf9", yellow: "#ffd98a", white: "#fbf5f1" })
 
   component Tile: Item {
     id: t
@@ -26,22 +37,24 @@ MenuBase {
     property string sub: ""
     property real tilt: 0
     property bool on: false
-    property int r: 12
+    property int r: 10
     signal hit()
     property real drop: 0
+    readonly property real off: 4 * m.depth
+    readonly property color txt: m.on(t.fill)
     rotation: tilt
-    Rectangle { x: 5; y: 5; width: t.width; height: t.height; radius: t.r; color: m.ink; opacity: 1 - t.drop }
+    Rectangle { x: t.off; y: t.off; width: t.width; height: t.height; radius: t.r; color: m.shade; opacity: 1 - t.drop }
     Rectangle {
-      x: 5 * t.drop - (hh.hovered && t.drop === 0 ? 2 : 0); y: x
+      x: t.off * t.drop - (hh.hovered && t.drop === 0 ? 2 : 0); y: x
       width: t.width; height: t.height; radius: t.r
-      color: t.fill; border.width: 3; border.color: m.ink
+      color: t.fill; border.width: 2; border.color: m.ink
       Column {
         anchors.centerIn: parent; spacing: 4
-        Text { anchors.horizontalCenter: parent.horizontalCenter; visible: t.icon !== ""; text: t.icon; color: m.dk; font.pixelSize: t.height > 90 ? 30 : 20 }
-        Text { anchors.horizontalCenter: parent.horizontalCenter; visible: t.label !== ""; text: t.label; color: m.dk; font.family: m.mono; font.pixelSize: 13; font.bold: true }
-        Text { anchors.horizontalCenter: parent.horizontalCenter; visible: t.sub !== ""; text: t.sub; color: m.dk; opacity: 0.65; font.family: m.mono; font.pixelSize: 10; width: Math.min(implicitWidth, t.width - 16); elide: Text.ElideRight }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; visible: t.icon !== ""; text: t.icon; color: t.txt; font.family: m.mono; font.pixelSize: t.height > 90 ? 30 : 20 }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; visible: t.label !== ""; text: t.label; color: t.txt; font.family: m.mono; font.pixelSize: 13; font.bold: true }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; visible: t.sub !== ""; text: t.sub; color: t.txt; opacity: 0.65; font.family: m.mono; font.pixelSize: 10; width: Math.min(implicitWidth, t.width - 16); elide: Text.ElideRight }
       }
-      Rectangle { visible: t.on; anchors { top: parent.top; right: parent.right; margins: 8 } width: 10; height: 10; radius: 5; color: m.dk }
+      Rectangle { visible: t.on; anchors { top: parent.top; right: parent.right; margins: 8 } width: 10; height: 10; radius: 5; color: t.txt }
     }
     SequentialAnimation { id: dropAnim
       NumberAnimation { target: t; property: "drop"; to: 1; duration: 90; easing.type: Easing.OutCubic }
@@ -53,19 +66,28 @@ MenuBase {
   // доска
   Item {
     id: board
-    width: 760; height: 470
+    width: 760; height: 466
     anchors.centerIn: parent
     opacity: m.k
     scale: 0.94 + 0.06 * m.k
-    Rectangle { x: 6; y: 6; width: board.width; height: board.height; radius: 16; color: m.ink }
-    Rectangle { anchors.fill: parent; radius: 16; color: m.paper; border.width: 3; border.color: m.ink }
+    Rectangle { x: 6 * m.depth; y: x; width: board.width; height: board.height; radius: 14; color: m.shade }
+    Rectangle { anchors.fill: parent; radius: 14; color: m.paper; border.width: 2; border.color: m.ink }
     MouseArea { anchors.fill: parent }   // клики по доске не закрывают меню
-    Text { x: 24; y: 16; text: "☰ board · " + (Quickshell.env("USER") || ""); color: m.ink; font.family: m.mono; font.pixelSize: 12; font.bold: true }
+    // шапка, как у его панелей
+    Rectangle {
+      id: badge
+      x: 20; y: 9; width: 26; height: 26; radius: 8
+      color: m.pastel.peach; border.width: 1.5; border.color: m.ink
+      Text { anchors.centerIn: parent; text: "\u{F056E}"; font.family: m.mono; font.pixelSize: 13; color: m.on(m.pastel.peach) }
+    }
+    Text { anchors.left: badge.right; anchors.leftMargin: 10; anchors.verticalCenter: badge.verticalCenter; text: "Board · " + (Quickshell.env("USER") || ""); color: m.text; font.family: m.mono; font.pixelSize: 14; font.bold: true }
+    Rectangle { x: 20; y: 41; width: board.width - 40; height: 1.5; color: m.ink; opacity: 0.25 }
 
     // плитки — разъезжаются, когда открыт раздел
     Item {
       id: tiles
       anchors.fill: parent
+      anchors.topMargin: 14
       opacity: m.page === "" ? 1 : 0.18
       scale: m.page === "" ? 1 : 1.12
       enabled: m.page === ""
@@ -92,13 +114,13 @@ MenuBase {
       anchors.centerIn: parent
       scale: m.page !== "" ? 1 : 0.9
       Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack } }
-      Rectangle { x: 6; y: 6; width: big.width; height: big.height; radius: 14; color: m.ink }
+      Rectangle { x: 6 * m.depth; y: x; width: big.width; height: big.height; radius: 14; color: m.shade }
       Rectangle {
-        anchors.fill: parent; radius: 14; color: m.card; border.width: 3; border.color: m.ink
+        anchors.fill: parent; radius: 14; color: m.card; border.width: 2; border.color: m.ink
         MouseArea { anchors.fill: parent }
         Row {
           x: 24; y: 18; spacing: 10
-          Text { text: ({ wifi: "\u{F05A9}  Wi-Fi", bt: "\u{F00AF}  Bluetooth", audio: "\u{F057E}  Sound" })[m.page] || ""; color: m.ink; font.family: m.mono; font.pixelSize: 16; font.bold: true }
+          Text { text: ({ wifi: "\u{F05A9}  Wi-Fi", bt: "\u{F00AF}  Bluetooth", audio: "\u{F057E}  Sound" })[m.page] || ""; color: m.text; font.family: m.mono; font.pixelSize: 16; font.bold: true }
         }
         Row {
           anchors.right: parent.right; anchors.rightMargin: 20; y: 12; spacing: 10
@@ -110,8 +132,8 @@ MenuBase {
           id: sbody
           x: 28; y: 62; width: 524; height: 296
           md: m.md; page: m.page
-          ink: m.ink; dim: Qt.rgba(m.ink.r, m.ink.g, m.ink.b, 0.65); litFill: m.pastel.green; litInk: m.dk; line: m.ink
-          hoverFill: m.mix(m.card, m.ink, 0.08); field: m.paper; radius: 8; rowBorder: 2; font: m.mono; size: 12; rowH: 40
+          ink: m.text; dim: Qt.rgba(m.text.r, m.text.g, m.text.b, 0.65); litFill: m.pastel.green; litInk: m.on(m.pastel.green); line: m.ink
+          hoverFill: m.mix(m.card, m.text, 0.08); field: m.paper; radius: 8; rowBorder: 2; font: m.mono; size: 12; rowH: 40
         }
       }
     }
