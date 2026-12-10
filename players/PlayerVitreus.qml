@@ -2,10 +2,12 @@ import QtQuick
 import QtQuick.Effects
 
 // Плеер Vitreus: жидкое стекло 400 × 170 (полупрозрачная заливка под размытием Hyprland, блик сверху, ободок), круглая
-// обложка в кольце из 48 полос визуализатора акцентом, название и исполнитель, волнистая линия прогресса, кнопки-капли.
+// обложка в кольце из 48 полос визуализатора акцентом, название и исполнитель, волнистая линия прогресса, кнопки-капли;
+// справа сверху — малые капли «текст песни» и «полный экран».
 PlayerBase {
   id: p
   implicitWidth: 400; implicitHeight: 170
+  skin: mkSkin({ font: Qt.application.font.family, dim: alpha(fg, 0.7), panel: alpha(bg, 0.55), line: alpha(fg, 0.28), onAccent: fg, radius: 26, border: 1 })
   Rectangle {
     anchors.fill: parent; radius: 26; color: p.alpha(p.bg, 0.45); border.width: 1; border.color: p.alpha(p.fg, 0.28)
     Rectangle { x: 1; y: 1; width: parent.width - 2; height: parent.height * 0.45; radius: 25
@@ -30,7 +32,7 @@ PlayerBase {
       }
     }
     Column {
-      x: 170; y: 28; width: 212; spacing: 5
+      x: 170; y: 28; width: 150; spacing: 5
       Text { width: parent.width; elide: Text.ElideRight; text: p.mpTitle; color: p.fg; font.pixelSize: 16; font.weight: 700 }
       Text { width: parent.width; elide: Text.ElideRight; text: p.mpArtist; color: p.alpha(p.fg, 0.7); font.pixelSize: 12 }
     }
@@ -43,6 +45,20 @@ PlayerBase {
         c.strokeStyle = p.accent; c.beginPath(); for (var x = 0; x <= cut; x += 2) { var y = 8 + Math.sin(x / 6 + ph) * 3; if (x === 0) c.moveTo(x, y); else c.lineTo(x, y) } c.stroke()
         c.strokeStyle = Qt.rgba(p.fg.r, p.fg.g, p.fg.b, 0.22); c.beginPath(); c.moveTo(cut + 3, 8); c.lineTo(width, 8); c.stroke() }
       MouseArea { anchors.fill: parent; onClicked: function(e) { p.seekAt(e.x, width) } }
+    }
+    Row {
+      anchors.right: parent.right; anchors.rightMargin: 16; y: 18; spacing: 6
+      Repeater {
+        model: [[p.iconLyrics, 3], [p.iconFull, 4]]
+        Rectangle {
+          required property var modelData
+          width: 26; height: 26; radius: 13
+          color: modelData[1] === 3 && p.lyricsOpen ? p.alpha(p.accent, 0.75) : p.alpha(p.fg, h4.hovered ? 0.22 : 0.1); border.width: 1; border.color: p.alpha(p.fg, 0.3)
+          Text { anchors.centerIn: parent; text: modelData[0]; color: p.fg; font.pixelSize: 12 }
+          HoverHandler { id: h4; cursorShape: Qt.PointingHandCursor }
+          TapHandler { onTapped: p.act(modelData[1]) }
+        }
+      }
     }
     Row {
       x: 170; y: 112; spacing: 10

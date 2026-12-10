@@ -3,12 +3,13 @@ import QtQuick.Effects
 
 // Плеер Cozytile: тёмная карточка 380 × 128 со скруглением 10 цвета фона темы, сверху язычок «♫ now playing» с
 // S-образными боками, как вкладки его бара; слева обложка со скруглением 8, справа название и исполнитель JetBrains Mono,
-// тонкая полоса прогресса цветом выбора (magenta) и три значка без рамок.
+// тонкая полоса прогресса цветом выбора (magenta) и значки без рамок: назад / пауза / вперёд, текст песни, полный экран.
 PlayerBase {
   id: p
   implicitWidth: 380; implicitHeight: 152
   readonly property string mono: font("JetBrainsMono Nerd Font", "monospace")
   readonly property color sel: accent
+  skin: mkSkin({ font: mono, dim: alpha(fg, 0.6), panel: bg, line: alpha(fg, 0.1), accent: sel, radius: 10, border: 0 })
   // язычок
   Item {
     x: 18; width: tabT.implicitWidth + 44; height: 26
@@ -41,12 +42,13 @@ PlayerBase {
     }
     Text { x: 128; y: 82; text: p.fmt(p.mpPosition) + " / " + p.fmt(p.mpLength); color: p.alpha(p.fg, 0.5); font.family: p.mono; font.pixelSize: 10 }
     Row {
-      anchors.right: parent.right; anchors.rightMargin: 16; y: 84; spacing: 18
+      anchors.right: parent.right; anchors.rightMargin: 16; y: 84; spacing: 14
       Repeater {
-        model: [["\u{F04AE}", 0], [p.mpPlaying ? "\u{F03E4}" : "\u{F040A}", 1], ["\u{F04AD}", 2]]
+        model: [["\u{F04AE}", 0], [p.mpPlaying ? "\u{F03E4}" : "\u{F040A}", 1], ["\u{F04AD}", 2], [p.iconLyrics, 3], [p.iconFull, 4]]
         Text {
           required property var modelData
-          text: modelData[0]; color: h.hovered ? p.sel : p.fg; font.pixelSize: modelData[1] === 1 ? 24 : 18
+          text: modelData[0]; color: h.hovered || (modelData[1] === 3 && p.lyricsOpen) ? p.sel : modelData[1] > 2 ? p.alpha(p.fg, 0.6) : p.fg
+          font.pixelSize: modelData[1] === 1 ? 24 : modelData[1] > 2 ? 15 : 18
           anchors.verticalCenter: parent ? parent.verticalCenter : undefined
           HoverHandler { id: h; cursorShape: Qt.PointingHandCursor }
           TapHandler { onTapped: p.act(modelData[1]) }

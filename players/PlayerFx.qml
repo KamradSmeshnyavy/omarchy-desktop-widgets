@@ -3,11 +3,15 @@ import ".."
 
 // Плеер райса Fantasy — трекер-секвенсор (свой): окно FxWin 480 × 220 «MUSIC» с вкладкой номера трека; слева — обложка
 // в клетке 96 px (уменьшена до 24 px, без сглаживания), справа — название и исполнитель; посередине — 16 шагов
-// секвенсора цветами палитры (пройденная часть трека горит, клик — перемотать) и время; внизу ◀◀ ▶ / ❚❚ ▶▶.
+// секвенсора цветами палитры (пройденная часть трека горит, клик — перемотать) и время; внизу ◀◀ ▶ / ❚❚ ▶▶, TXT (текст
+// песни, акцентом, пока открыт) и FULL (полный экран).
 PlayerBase {
   id: p
   implicitWidth: 480; implicitHeight: 220
   FxPal { id: fp }
+  skin: mkSkin({ font: fp.title, body: fp.mono, upper: true, ink: fp.fg, dim: fp.dim, bg: fp.bg, panel: fp.panel, line: fp.panel,
+    accent: fp.accent, onAccent: fp.onAccent, radius: 0, border: 0, shadow: 6, shadowColor: Qt.rgba(0, 0, 0, 0.5), pixel: true, size: 0.8,
+    glyphs: ["◀◀", "❚❚", "▶", "▶▶"] })
 
   FxWin {
     pal: fp
@@ -60,15 +64,16 @@ PlayerBase {
       anchors.bottom: parent.bottom; anchors.right: parent.right
       spacing: 8
       Repeater {
-        model: ["◀◀", p.mpPlaying ? "❚❚" : "▶", "▶▶"]
+        model: ["◀◀", p.mpPlaying ? "❚❚" : "▶", "▶▶", "TXT", "FULL"]
         Rectangle {
           id: btn
           required property string modelData
           required property int index
+          readonly property bool lit: ba.containsMouse || (index === 3 && p.lyricsOpen)
           width: 56; height: 28
-          color: ba.containsMouse ? fp.accent : fp.panel
+          color: lit ? fp.accent : fp.panel
           antialiasing: false
-          Text { anchors.centerIn: parent; text: btn.modelData; color: ba.containsMouse ? fp.onAccent : fp.fg; font.family: fp.mono; font.pixelSize: 15 }
+          Text { anchors.centerIn: parent; text: btn.modelData; color: btn.lit ? fp.onAccent : fp.fg; font.family: fp.mono; font.pixelSize: 15 }
           MouseArea { id: ba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: p.act(btn.index) }
         }
       }

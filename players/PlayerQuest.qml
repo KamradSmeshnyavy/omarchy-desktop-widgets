@@ -4,11 +4,13 @@ import ".."
 // Плеер райса Quest — «бард» (свой): окно-диалог 460 × 230 с заголовком «БАРД ИГРАЕТ». Обложка — пиксель-арт:
 // уменьшена до 32 px и увеличена без сглаживания, в рамке; рядом название (золото курсора), исполнитель, шкала клетками
 // (клик — перемотать) со временем; над ней — пиксельные столбики визуализатора цветом MP. Внизу три команды, как в
-// меню игры: ◀◀ · ИГРАТЬ / ПАУЗА · ▶▶ — рука-курсор у наведённой.
+// меню игры: ◀◀ · ИГРАТЬ / ПАУЗА · ▶▶ · ТЕКСТ (песни) · ЭКРАН (полный) — рука-курсор у наведённой.
 PlayerBase {
   id: p
   implicitWidth: 460; implicitHeight: 230
   QuestPal { id: qp }
+  skin: mkSkin({ font: qp.title, body: qp.body, ink: qp.text, dim: qp.dim, bg: qp.w2, panel: qp.w1, line: qp.frame, accent: qp.hi,
+    onAccent: qp.ink, radius: qp.radius, border: 2, pixel: true, glyphs: ["◀◀", "ПАУЗА", "ИГРАТЬ", "▶▶"] })
   property int hoverCmd: 1
 
   QuestWin {
@@ -83,15 +85,15 @@ PlayerBase {
     Row {
       anchors.bottom: parent.bottom
       anchors.horizontalCenter: parent.horizontalCenter
-      spacing: 34
+      spacing: 30
       Repeater {
-        model: ["◀◀", p.mpPlaying ? "ПАУЗА" : "ИГРАТЬ", "▶▶"]
+        model: ["◀◀", p.mpPlaying ? "ПАУЗА" : "ИГРАТЬ", "▶▶", "ТЕКСТ", "ЭКРАН"]
         Item {
           id: cmd
           required property string modelData
           required property int index
           width: ct.implicitWidth; height: 26
-          Text { id: ct; anchors.verticalCenter: parent.verticalCenter; text: cmd.modelData; color: p.hoverCmd === cmd.index ? qp.hi : qp.text; font.family: qp.font(8); font.pixelSize: qp.size(8) }
+          Text { id: ct; anchors.verticalCenter: parent.verticalCenter; text: cmd.modelData; color: p.hoverCmd === cmd.index || (cmd.index === 3 && p.lyricsOpen) ? qp.hi : qp.text; font.family: qp.font(8); font.pixelSize: qp.size(8) }
           Image { visible: p.hoverCmd === cmd.index; source: qp.sprite("hand"); smooth: false; width: 16; height: 11; x: -22; anchors.verticalCenter: parent.verticalCenter }
           MouseArea { anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onEntered: p.hoverCmd = cmd.index; onClicked: p.act(cmd.index) }
         }

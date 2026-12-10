@@ -6,11 +6,12 @@ import ".."
 // с его скриншотов: NOW PLAYING, перемотка штрихами, симметричный визуализатор): плашка 420 × 230 со срезанным углом
 // 14 px, рамка акцентом 35 %, черта 2 px акцентом слева, уголки 7 px. Шапка «♪ NOW PLAYING» с чертой; обложка 64 px,
 // трек, исполнитель; симметричные столбики визуализатора акцентом; ⏮ ⏯ ⏭ (пауза — в рамке); «02:56 · 72% · -01:08» и
-// перемотка — 64 штриха с бегунком (клик — перемотать).
+// перемотка — 64 штриха с бегунком (клик — перемотать). Рядом с ⏭ — «текст песни» и «полный экран».
 PlayerBase {
   id: p
   implicitWidth: 420; implicitHeight: 230
   readonly property string mono: font("JetBrainsMono Nerd Font", "monospace")
+  skin: mkSkin({ font: mono, dim: alpha(fg, 0.6), panel: alpha(bg, 0.82), line: alpha(accent, 0.45), onAccent: bg, radius: 0, border: 1 })
 
   Shape {
     anchors.fill: parent
@@ -87,13 +88,13 @@ PlayerBase {
     y: 122
     spacing: 18
     Repeater {
-      model: [["󰒮", 0], [p.mpPlaying ? "󰏤" : "󰐊", 1], ["󰒭", 2]]
+      model: [["󰒮", 0], [p.mpPlaying ? "󰏤" : "󰐊", 1], ["󰒭", 2], [p.iconLyrics, 3], [p.iconFull, 4]]
       Rectangle {
         required property var modelData
         readonly property bool big: modelData[1] === 1
         width: big ? 40 : 30; height: big ? 40 : 30
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-        color: big ? p.alpha(p.accent, h.hovered ? 0.3 : 0.15) : (h.hovered ? p.alpha(p.accent, 0.12) : "transparent")
+        color: big || (modelData[1] === 3 && p.lyricsOpen) ? p.alpha(p.accent, h.hovered ? 0.3 : 0.15) : (h.hovered ? p.alpha(p.accent, 0.12) : "transparent")
         border.width: big ? 1 : 0
         border.color: p.alpha(p.accent, 0.5)
         Text { anchors.centerIn: parent; text: modelData[0]; color: p.fg; font.family: p.mono; font.pixelSize: big ? 16 : 13 }

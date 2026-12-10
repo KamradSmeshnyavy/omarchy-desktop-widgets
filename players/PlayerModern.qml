@@ -4,10 +4,12 @@ import QtQuick
 // карточка матового стекла 360 × 350, скругление 14: сверху чип с именем плеера и точкой, справа значок; обложка 92 px
 // со скруглением, название, исполнитель и альбом; тонкая шкала с временем по краям; ⏮, большая круглая ⏯ акцентом, ⏭;
 // внизу визуализатор — столбики, окрашенные от акцента к тексту, справа тают в точки. Клик по шкале — перемотка.
+// Справа в шапке — значки «текст песни» (акцентом, пока открыт) и «полный экран».
 PlayerBase {
   id: p
   implicitWidth: 360; implicitHeight: 350
   readonly property string mono: font("CodeNewRoman Nerd Font Propo", font("JetBrainsMono Nerd Font", "monospace"))
+  skin: mkSkin({ font: mono, dim: alpha(fg, 0.65), panel: alpha(bg, 0.72), line: alpha(fg, 0.08), radius: 14, border: 1 })
 
   Rectangle {
     anchors.fill: parent
@@ -24,7 +26,20 @@ PlayerBase {
     Rectangle { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: p.mpPlaying ? p.accent : p.alpha(p.fg, 0.4) }
     Text { id: chip; x: 24; anchors.verticalCenter: parent.verticalCenter; text: "Now playing"; font.family: p.mono; font.pixelSize: 12; color: p.alpha(p.fg, 0.8) }
   }
-  Text { anchors.right: parent.right; anchors.rightMargin: 24; y: 22; text: "󰓇"; font.family: p.mono; font.pixelSize: 18; color: p.accent }
+  Row {
+    anchors.right: parent.right; anchors.rightMargin: 24; y: 22; spacing: 14
+    Repeater {
+      model: [[p.iconLyrics, 3], [p.iconFull, 4]]
+      Text {
+        required property var modelData
+        text: modelData[0]; font.family: p.mono; font.pixelSize: 16
+        color: hm.hovered || (modelData[1] === 3 && p.lyricsOpen) ? p.accent : p.alpha(p.fg, 0.7)
+        HoverHandler { id: hm; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: p.act(modelData[1]) }
+      }
+    }
+    Text { text: "󰓇"; font.family: p.mono; font.pixelSize: 18; color: p.accent }
+  }
 
   Rectangle {
     id: art

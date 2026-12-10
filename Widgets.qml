@@ -52,6 +52,7 @@ Item {
     weather: false,             // погода карточкой (WeatherWidget; город — weatherCity)
     weatherAnchor: "right",
     playerStyle: "auto",        // вид панели плеера (Super+Alt+M): auto — по райсу
+    playerLyrics: true,         // текст песни в плеере (lrclib.net: уходят исполнитель, название, длина); false — не искать
     photo: false,               // фото-рамка (PhotoWidget): папка photoDir или текущие обои
     photoAnchor: "left",
     photoDir: "",
@@ -352,6 +353,13 @@ Item {
     return list.length > 0 ? list[0] : null
   }
   readonly property bool playing: player !== null && player.isPlaying
+  // плеер для панели плеера (Super+Alt+M), полного экрана и текста песни: играющий с треком, иначе первый с треком
+  readonly property var trackPlayer: {
+    var l = Mpris.players.values
+    for (var i = 0; i < l.length; i++) if (l[i].isPlaying && l[i].trackTitle) return l[i]
+    for (var j = 0; j < l.length; j++) if (l[j].trackTitle) return l[j]
+    return l.length ? l[0] : null
+  }
   // position у MPRIS не обновляется сам — дёргаем раз в секунду, пока играет.
   Timer {
     interval: 1000
@@ -457,6 +465,17 @@ Item {
   property bool tasksOpen: false
   // панель плеера райса (PlayerHost.qml, Super+Alt+M)
   property bool playerOpen: false
+  // полоса текста песни под карточкой плеера и полноэкранный плеер (PlayerFull.qml); текст — Lyrics.qml
+  property bool playerLyrics: false
+  property bool playerFull: false
+  onPlayerFullChanged: if (playerFull) playerOpen = false
+  Lyrics { id: lyricsSrc; host: root; wanted: (root.playerOpen && root.playerLyrics) || root.playerFull }
+  readonly property alias lyrics: lyricsSrc
+  // полный экран: у Bruteon — его NowPlaying, у остальных — PlayerFull в облике вида плеера
+  function openFullPlayer() {
+    if (root.brute("open", "nowplaying")) { root.playerOpen = false; return }
+    root.playerFull = true
+  }
   onPowerOpenChanged: if (powerOpen) { dashboardOpen = false; settingsOpen = false; overviewOpen = false; dashStyle.refresh() }
   // Обзор рабочих столов (Overview.qml).
   property bool overviewOpen: false
@@ -501,6 +520,8 @@ Item {
     function toggleOverview(): void { root.overviewOpen = !root.overviewOpen }
     function toggleTasks(): void { if (!root.brute("toggle", "tasks")) root.tasksOpen = !root.tasksOpen }
     function togglePlayer(): void { if (!root.brute("toggle", "nowplaying")) root.playerOpen = !root.playerOpen }
+    function toggleFullPlayer(): void { if (root.playerFull) root.playerFull = false; else root.openFullPlayer() }
+    function toggleLyrics(): void { root.playerLyrics = !root.playerLyrics; if (root.playerLyrics && !root.playerFull) root.playerOpen = true }
     function openOverview(): void { root.overviewOpen = true }
     function timerStart(minutes: string): void { timerState.start(Number(minutes)) }
     function timerCancel(): void { timerState.cancel() }
@@ -758,7 +779,8 @@ Item {
   MenuShell { host: root; kind: "fantasy"; source: Qt.resolvedUrl("menus/MenuFx.qml"); dim: 0.55 }
   MenuShell { host: root; kind: "mono"; source: Qt.resolvedUrl("menus/MenuMono.qml"); dim: 0; ring: "#f2f2f3" }
   // плеер райса по Super+Alt+M (playerStyle)
-  PlayerHost { host: root }
+  PlayerHost { id: playerHost; host: root }
+  PlayerFull { host: root; card: playerHost }
   // таймер и будильник (полоса под плеером, IPC timer* / alarm*)
   TimerState { id: timerState; host: root }
   readonly property alias timers: timerState

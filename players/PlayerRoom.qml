@@ -4,12 +4,15 @@ import ".."
 // Плеер райса Cozy Room — старое радио на полке (свой): деревянный корпус (RoomWood) 460 × 210. Слева — решётка
 // динамика из точек, которые «дышат» по уровням визуализатора; справа — шкала настройки цвета бумаги с делениями,
 // название и исполнитель, красная стрелка идёт по треку (клик по шкале — перемотать), время; под ней — три ручки:
-// назад · играть / пауза · вперёд (наведённая подсвечивается светом лампы). Обложка — маленькая пиксельная
+// назад · играть / пауза · вперёд и две малые — текст песни (горит, пока открыт) · полный экран (наведённая
+// подсвечивается светом лампы). Обложка — маленькая пиксельная
 // фотография на корпусе (уменьшена до 24 px, увеличена без сглаживания).
 PlayerBase {
   id: p
-  implicitWidth: 460; implicitHeight: 210
+  implicitWidth: 480; implicitHeight: 210
   RoomPal { id: rp }
+  skin: mkSkin({ font: rp.font, body: rp.font, ink: rp.onWood, dim: rp.onWoodDim, bg: rp.dark, panel: rp.wood, line: rp.ink,
+    accent: rp.lamp, onAccent: rp.ink, radius: 10, border: 3, pixel: true, glyphs: ["◀◀", "▌▌", "▶", "▶▶"] })
 
   RoomWood {
     pal: rp
@@ -72,20 +75,22 @@ PlayerBase {
     Row {
       x: dial.x + 4
       anchors.bottom: parent.bottom
-      spacing: 18
+      spacing: 8
       Repeater {
-        model: [["◀◀", "назад"], [p.mpPlaying ? "▌▌" : "▶", p.mpPlaying ? "пауза" : "играть"], ["▶▶", "вперёд"]]
+        model: [["◀◀", "назад"], [p.mpPlaying ? "▌▌" : "▶", p.mpPlaying ? "пауза" : "играть"], ["▶▶", "вперёд"], ["Т", "текст"], ["▣", "экран"]]
         Column {
           id: knob
           required property var modelData
           required property int index
+          anchors.bottom: parent ? parent.bottom : undefined
           spacing: 2
           Rectangle {
+            readonly property bool small: knob.index > 2
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 46; height: 46; radius: 23
-            color: km.containsMouse ? rp.lamp : rp.dark
+            width: small ? 34 : 42; height: width; radius: width / 2
+            color: km.containsMouse || (knob.index === 3 && p.lyricsOpen) ? rp.lamp : rp.dark
             border.width: 3; border.color: rp.ink
-            Text { anchors.centerIn: parent; text: knob.modelData[0]; color: km.containsMouse ? rp.ink : rp.text; font.family: rp.font; font.pixelSize: 15; font.bold: true }
+            Text { anchors.centerIn: parent; text: knob.modelData[0]; color: km.containsMouse || (knob.index === 3 && p.lyricsOpen) ? rp.ink : rp.text; font.family: rp.font; font.pixelSize: 15; font.bold: true }
             MouseArea { id: km; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: p.act(knob.index) }
           }
           Text { anchors.horizontalCenter: parent.horizontalCenter; text: knob.modelData[1]; color: rp.onWoodDim; font.family: rp.font; font.pixelSize: 12 }

@@ -4,11 +4,14 @@ import ".."
 // Плеер Retro CRT (по мотивам стиля Retro из elifouts/Dotfiles, GPL-3.0 — его common/MediaCard.qml и виджет музыки
 // с retro/widgets-plain.png): двойная рамка «NOW PLAYING» 460 × 236 на фоне темы; сверху — визуализатор: столбики
 // из клеток, отражённые вверх и вниз от средней черты, как у него на столе; ниже — обложка 92 px в рамке, название
-// акцентом, исполнитель, шкала из клеток █/░ (клик — перемотать) со временем и кнопки |◀ ▌▌ ▶| в рамках.
+// акцентом, исполнитель, шкала из клеток █/░ (клик — перемотать) со временем и кнопки |◀ ▌▌ ▶| в рамках, а также
+// «txt» (текст песни, залит, пока открыт) и «full» (полный экран).
 PlayerBase {
   id: p
   implicitWidth: 460; implicitHeight: 254
   CrtPal { id: cp }
+  skin: mkSkin({ font: cp.font, upper: true, ink: cp.accent, dim: cp.dim, bg: cp.bg, panel: cp.bg, line: cp.line, accent: cp.accent,
+    onAccent: cp.bg, radius: 0, border: 1, glyphs: ["|◀", "▌▌", " ▶ ", "▶|"] })
 
   CrtBox { pal: cp; anchors.fill: parent; anchors.topMargin: 10; anchors.bottomMargin: 8; double: true; title: "now playing"; note: p.mpPlaying ? "play" : "pause" }
 
@@ -76,6 +79,8 @@ PlayerBase {
       CrtButton { pal: cp; label: "|◀"; onPressed: p.prevTrack() }
       CrtButton { pal: cp; label: p.mpPlaying ? "▌▌" : " ▶ "; primary: p.mpPlaying; onPressed: p.playPause() }
       CrtButton { pal: cp; label: "▶|"; onPressed: p.nextTrack() }
+      CrtButton { pal: cp; label: "txt"; primary: p.lyricsOpen; onPressed: p.act(3) }
+      CrtButton { pal: cp; label: "full"; onPressed: p.act(4) }
     }
   }
 }

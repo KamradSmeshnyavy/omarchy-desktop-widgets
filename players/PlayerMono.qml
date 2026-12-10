@@ -3,13 +3,16 @@ import QtQuick.Effects
 
 // Плеер Mono: карточка 440 × 170 в духе его Control Station (рамка #38383a, углы 8), обложка в ч/б слева, строки HUD
 // «AUDIO_FEED : STREAMING», «TRACK_ID : …», «SOURCE : …», справа по краю — блоки Kurve (его визуализатор, «Blocks»),
-// прогресс «[||||||.......]» и ячейки [ << ] [ || ] [ >> ]. JetBrains Mono, только серый.
+// прогресс «[||||||.......]» и ячейки [ << ] [ || ] [ >> ] [ TXT ] [ FULL ] (текст песни, полный экран). JetBrains Mono,
+// только серый.
 PlayerBase {
   id: p
   implicitWidth: 440; implicitHeight: 170
   readonly property string mono: font("JetBrainsMono Nerd Font", "monospace")
   readonly property color ink: "#f2f2f3"
   readonly property color dimInk: Qt.rgba(0.95, 0.95, 0.95, 0.45)
+  skin: mkSkin({ font: mono, ink: ink, dim: dimInk, bg: "#121213", panel: Qt.rgba(0.118, 0.118, 0.125, 0.97), line: "#38383a",
+    accent: "#bbbbbc", onAccent: "#1e1e20", radius: 8, border: 1, upper: true, glyphs: ["[ << ]", "[ || ]", "[ |> ]", "[ >> ]"] })
   function bars(v, n) { var k = Math.round(Math.max(0, Math.min(1, v)) * n); return "[" + "|".repeat(k) + ".".repeat(n - k) + "]" }
 
   Rectangle {
@@ -64,12 +67,13 @@ PlayerBase {
     Row {
       x: 12; y: parent.height - 36; spacing: 6
       Repeater {
-        model: [["[ << ]", 0], [p.mpPlaying ? "[ || ]" : "[ |> ]", 1], ["[ >> ]", 2]]
+        model: [["[ << ]", 0], [p.mpPlaying ? "[ || ]" : "[ |> ]", 1], ["[ >> ]", 2], ["[ TXT ]", 3], ["[ FULL ]", 4]]
         Rectangle {
           required property var modelData
-          width: 60; height: 24; radius: 2
-          color: h.hovered ? "#bbbbbc" : Qt.rgba(1, 1, 1, 0.06)
-          Text { anchors.centerIn: parent; text: modelData[0]; color: h.hovered ? "#1e1e20" : p.ink; font.family: p.mono; font.pixelSize: 11 }
+          readonly property bool lit: h.hovered || (modelData[1] === 3 && p.lyricsOpen)
+          width: modelData[1] > 2 ? 64 : 56; height: 24; radius: 2
+          color: lit ? "#bbbbbc" : Qt.rgba(1, 1, 1, 0.06)
+          Text { anchors.centerIn: parent; text: modelData[0]; color: parent.lit ? "#1e1e20" : p.ink; font.family: p.mono; font.pixelSize: 11 }
           HoverHandler { id: h; cursorShape: Qt.PointingHandCursor }
           TapHandler { onTapped: p.act(modelData[1]) }
         }

@@ -3,11 +3,15 @@ import ".."
 
 // Плеер райса Handheld — картридж (свой): экран HhBox 460 × 210 «NOW PLAYING» с сеткой LCD; слева — картридж ×8, на его
 // наклейке — обложка в четыре тона (уменьшена до 16 px, без сглаживания); справа — название и исполнитель, шкала из
-// 16 клеток (клик — перемотать) и время, три кнопки [◀◀] [▶ / ❚❚] [▶▶] в рамках (наведённая — перевёрнута).
+// 16 клеток (клик — перемотать) и время, кнопки [◀◀] [▶ / ❚❚] [▶▶] [TXT] [FULL] в рамках (наведённая — перевёрнута;
+// TXT перевёрнута, пока текст песни открыт).
 PlayerBase {
   id: p
   implicitWidth: 460; implicitHeight: 210
   HhPal { id: hp }
+  skin: mkSkin({ font: hp.title, body: hp.mono, upper: true, ink: hp.ink, dim: hp.mid, bg: hp.bg, panel: hp.bg, line: hp.ink,
+    accent: hp.ink, onAccent: hp.bg, radius: 0, border: 3, shadow: 6, shadowColor: hp.soft, pixel: true, size: 0.8,
+    glyphs: ["◀◀", "❚❚", "▶", "▶▶"] })
 
   HhBox {
     pal: hp
@@ -48,15 +52,16 @@ PlayerBase {
       anchors.bottom: parent.bottom; anchors.right: parent.right
       spacing: 10
       Repeater {
-        model: ["◀◀", p.mpPlaying ? "❚❚" : "▶", "▶▶"]
+        model: ["◀◀", p.mpPlaying ? "❚❚" : "▶", "▶▶", "TXT", "FULL"]
         Rectangle {
           id: btn
           required property string modelData
           required property int index
+          readonly property bool lit: ba.containsMouse || (index === 3 && p.lyricsOpen)
           width: 56; height: 30
-          color: ba.containsMouse ? hp.ink : hp.bg
+          color: lit ? hp.ink : hp.bg
           border.width: 2; border.color: hp.ink; antialiasing: false
-          Text { anchors.centerIn: parent; text: btn.modelData; color: ba.containsMouse ? hp.bg : hp.ink; font.family: hp.mono; font.pixelSize: 15 }
+          Text { anchors.centerIn: parent; text: btn.modelData; color: btn.lit ? hp.bg : hp.ink; font.family: hp.mono; font.pixelSize: 15 }
           MouseArea { id: ba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: p.act(btn.index) }
         }
       }

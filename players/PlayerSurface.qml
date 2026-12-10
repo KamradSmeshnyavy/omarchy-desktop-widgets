@@ -3,11 +3,12 @@ import QtQuick.Effects
 
 // Плеер surface: карточка 380 × 210 со скруглением 16 на размытой обложке под тёмной вуалью (как его плеер в Hub),
 // обложка 96 со скруглением 12, название Manrope и исполнитель курсивом, длинная волнистая линия прогресса акцентом
-// (проигранное — волной, остальное — ровно), три кнопки в пилюле.
+// (проигранное — волной, остальное — ровно), три кнопки в пилюле; справа сверху — малая пилюля «текст» и «полный экран».
 PlayerBase {
   id: p
   implicitWidth: 380; implicitHeight: 210
   readonly property string sans: font("Manrope", "sans-serif")
+  skin: mkSkin({ font: sans, dim: alpha(fg, 0.7), panel: alpha(bg, 0.8), line: alpha(fg, 0.12), radius: 16, border: 0 })
   Rectangle {
     id: cardR
     anchors.fill: parent; radius: 16; color: p.bg; clip: true
@@ -21,9 +22,25 @@ PlayerBase {
       MultiEffect { anchors.fill: parent; source: art; visible: art.status === Image.Ready; maskEnabled: true; maskSource: msk; maskThresholdMin: 0.5 }
     }
     Column {
-      x: 130; y: 26; width: 232; spacing: 6
+      x: 130; y: 26; width: 170; spacing: 6
       Text { width: parent.width; elide: Text.ElideRight; text: p.mpTitle; color: p.fg; font.family: p.sans; font.pixelSize: 16; font.weight: 800 }
       Text { width: parent.width; elide: Text.ElideRight; text: p.mpArtist; color: p.alpha(p.fg, 0.7); font.family: p.sans; font.pixelSize: 12; font.italic: true }
+    }
+    Rectangle {
+      anchors.right: parent.right; anchors.rightMargin: 18; y: 20; width: 64; height: 28; radius: 14; color: p.alpha(p.fg, 0.1)
+      Row {
+        anchors.centerIn: parent; spacing: 12
+        Repeater {
+          model: [[p.iconLyrics, 3], [p.iconFull, 4]]
+          Text {
+            required property var modelData
+            text: modelData[0]; font.pixelSize: 14
+            color: h3.hovered || (modelData[1] === 3 && p.lyricsOpen) ? p.accent : p.fg
+            HoverHandler { id: h3; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: p.act(modelData[1]) }
+          }
+        }
+      }
     }
     Canvas {
       id: wave

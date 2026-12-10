@@ -4,7 +4,8 @@ import Quickshell.Io
 // Плеер NieR из Unit-3 (github.com/samyns/Unit-3, MIT, Copyright (c) 2026 samyns — widgets/Player.qml, CornerDeco,
 // Scanlines), перенесён в kamradsmeshnyavy.widgets как вид unit3 панели плеера (PlayerHost.qml, Super+Alt+M).
 // Правки (// unit3:): Settings — константами (ширина 320, масштаб 1, тёмный фон 92 %); данные и кнопки — от PlayerHost
-// (MPRIS), перемотка — сигналом seek, а не playerctl; своего IPC нет.
+// (MPRIS), перемотка — сигналом seek, а не playerctl; своего IPC нет. Кнопки TXT (текст песни) и FULL (полный экран) —
+// сигналы lyricsToggled / fullscreenRequested, skin — облик полосы текста и полного экрана (как PlayerBase.mkSkin).
 
 Item {
     id: root
@@ -27,6 +28,15 @@ Item {
     signal nextTrack
     signal prevTrack
     signal seek(real secs)   // unit3
+    property bool lyricsOpen: false
+    signal lyricsToggled
+    signal fullscreenRequested
+    readonly property var skin: ({
+        font: "Share Tech Mono", body: "Share Tech Mono", upper: true,
+        ink: "#c8b89a", dim: Qt.rgba(200/255,184/255,154/255,0.42), bg: "#0b0a09", panel: Qt.rgba(11/255,10/255,9/255,0.92),
+        line: Qt.rgba(200/255,184/255,154/255,0.3), accent: "#c8b89a", onAccent: "#0b0a09", radius: 0, border: 1,
+        shadow: 0, shadowColor: "#000000", pixel: false, size: 1, glyphs: ["◀", "PAUSE", "PLAY", "▶"]
+    })
 
     property bool   shown:    false
     property string clockStr: "--:--"
@@ -511,6 +521,26 @@ Item {
                                         z: 1
                                     }
                                 }
+
+                                // unit3: текст песни и полный экран
+                                Repeater {
+                                    model: [["TXT", 0], ["FULL", 1]]
+                                    CBtn {
+                                        id: xBtn
+                                        required property var modelData
+                                        width: 32
+                                        onClicked: modelData[1] === 0 ? root.lyricsToggled() : root.fullscreenRequested()
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: xBtn.modelData[0]
+                                            font.family: "Share Tech Mono"
+                                            font.pixelSize: 7
+                                            font.letterSpacing: 1
+                                            color: xBtn.modelData[1] === 0 && root.lyricsOpen && !xBtn.hot ? "#c8b89a" : xBtn.textColor
+                                            z: 1
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -892,6 +922,7 @@ Item {
 
         // Texte ou icône (mis via children)
         // La couleur change via MouseArea hover
+        readonly property bool hot: cbMa.containsMouse
         property color textColor: cbMa.containsMouse
             ? "#0b0a09"
             : (isPlay

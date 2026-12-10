@@ -64,3 +64,9 @@ Third-party attributions for kamradsmeshnyavy.widgets:
 
 - Timer and alarm (`TimerState.qml`, `TimerStrip.qml`): the ringing bell after his Modern/bar/Alarm.qml, and
   `sounds/alarm.ogg` copied from elifouts/Dotfiles (https://github.com/elifouts/Dotfiles), GPL-3.0.
+
+- Song lyrics and the fullscreen player (`Lyrics.qml`, `LyricsLines.qml`, `LyricsStrip.qml`, `PlayerFull.qml`):
+  Adapted from Bruteon (`services/LyricsService.qml`, `bar/LyricsView.qml`, `applets/NowPlaying.qml`,
+  https://github.com/Darkkal44/Bruteon)
+  Copyright (c) Darkkal44
+  Licensed under the GNU General Public License v3.0.
