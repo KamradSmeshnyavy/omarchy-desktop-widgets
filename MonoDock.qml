@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -8,10 +9,11 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 
 // Нижняя панель райса Mono (по мотивам agridyne/dotfiles-dt — его вторая панель KDE, облик с его видео на r/unixporn):
-// прозрачная полоса 30 px, на ней тёмные пилюли #1e1e20 высотой 22 px со скруглением 5, как вверху. Слева — меню
-// приложений и закреплённые приложения Omarchy (dock.pinned в shell.json) обесцвеченными значками; по центру — окна
-// текущего стола (выбранное — с чертой снизу); справа — спутник (связь: Wi-Fi в Super+M), трей со звуком, Bluetooth и
-// Wi-Fi, корзина и настройки (Super+Alt+I). Окно занимает место у нижнего края. Только у райса Mono или monoDock: true.
+// прозрачная полоса 30 px, на ней тёмные пилюли #1e1e20 высотой 22 px со скруглением 5, как вверху. Слева — рабочие
+// столы (номера; текущий — белый с чертой, занятые — светлее пустых); по центру — окна текущего стола (выбранное — с
+// чертой снизу); справа — индикаторы Omarchy (не беспокоить, не засыпать, запись экрана — по файлам состояния, без
+// опроса), монохромный трей со звуком, Bluetooth и Wi-Fi, корзина и настройки (Super+Alt+I). Окно занимает место
+// у нижнего края. Только у райса Mono или monoDock: true.
 Scope {
   id: root
   required property var host
@@ -19,25 +21,28 @@ Scope {
   readonly property int pillH: 22
   readonly property string font: "JetBrainsMono Nerd Font"
 
-  property var pinned: []
+  function clsOf(t) { var o = t && t.lastIpcObject; return String(o && (o["class"] || o.initialClass) || (t && t.wayland && t.wayland.appId) || "").toLowerCase() }
+  // рабочие столы: существующие (с окнами или текущий) по номеру, без спецстолов
+  readonly property var spaces: Hyprland.workspaces.values.filter(function(w) { return w.id > 0 })
+    .map(function(w) { return { id: w.id, name: String(w.name || w.id), active: Hyprland.focusedWorkspace && w.id === Hyprland.focusedWorkspace.id,
+                                busy: Hyprland.toplevels.values.some(function(t) { return t.workspace && t.workspace.id === w.id }) } })
+    .sort(function(x, y) { return x.id - y.id })
+
+  // индикаторы Omarchy — по файлам состояния (слежение, без опроса)
+  readonly property string home: Quickshell.env("HOME")
+  property bool dnd: false
   FileView {
-    path: Quickshell.env("HOME") + "/.config/omarchy/shell.json"
+    path: root.home + "/.local/state/omarchy/notifications.json"
     watchChanges: root.on
     printErrors: false
-    onLoaded: { try { var d = JSON.parse(text() || "{}"); root.pinned = d.dock && Array.isArray(d.dock.pinned) ? d.dock.pinned : [] } catch (e) { root.pinned = [] } }
+    onLoaded: { try { root.dnd = JSON.parse(text() || "{}").dnd === true } catch (e) { root.dnd = false } }
     onFileChanged: reload()
   }
-  function clsOf(t) { var o = t && t.lastIpcObject; return String(o && (o["class"] || o.initialClass) || (t && t.wayland && t.wayland.appId) || "").toLowerCase() }
-  function matches(cls, id, entry) {
-    var a = String(id).toLowerCase().replace(/\.desktop$/, ""), e = entry ? String(entry.startupClass || entry.id || "").toLowerCase() : ""
-    return cls !== "" && (cls === a || cls === e || a.indexOf(cls) !== -1 || cls.indexOf(a.split(".").pop()) !== -1)
-  }
-  readonly property var apps: pinned.map(function(id) {
-    var e = DesktopEntries.byId(id) || DesktopEntries.heuristicLookup(id)
-    var wins = Hyprland.toplevels.values.filter(function(t) { return root.matches(root.clsOf(t), id, e) })
-    return { id: id, name: e ? e.name : id, icon: e ? String(e.icon || "") : "", run: wins.length > 0,
-             addr: wins.length ? String(wins[0].lastIpcObject && wins[0].lastIpcObject.address || "") : "" }
-  })
+  FolderListModel { id: awakeDir; folder: "file://" + root.home + "/.local/state/omarchy/indicators"; nameFilters: ["stay-awake"]; showDirs: false }
+  FolderListModel { id: recDir; folder: "file://" + (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"); nameFilters: ["omarchy-screenrecord-pid"]; showDirs: false }
+  readonly property bool awake: awakeDir.count > 0
+  readonly property bool recording: recDir.count > 0
+
   // окна текущего стола
   readonly property var windows: Hyprland.toplevels.values.filter(function(t) {
     return t.workspace && Hyprland.focusedWorkspace && t.workspace.id === Hyprland.focusedWorkspace.id
@@ -70,6 +75,7 @@ Scope {
       property string glyph: ""
       property bool grey: true
       property bool mark: false
+      property bool dim: false
       signal hit(int button)
       width: 26; height: 22
       Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 4; color: bh.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent" }
@@ -82,34 +88,39 @@ Scope {
         layer.enabled: b.grey
         layer.effect: MultiEffect { saturation: -1; brightness: 0.1 }
       }
-      Text { visible: b.glyph !== ""; anchors.centerIn: parent; text: b.glyph; color: "#ececed"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14 }
+      Text { visible: b.glyph !== ""; anchors.centerIn: parent; text: b.glyph; color: b.dim ? "#5c5c5e" : "#ececed"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14 }
       Rectangle { visible: b.mark; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 3; width: 10; height: 2; radius: 1; color: "#ececed" }
       HoverHandler { id: bh; cursorShape: Qt.PointingHandCursor }
       MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: function(m) { b.hit(m.button) } }
     }
 
-    // слева: меню и закреплённые
+    // слева: рабочие столы
     Pill {
       id: left
       x: 6; anchors.verticalCenter: parent.verticalCenter
-      width: leftRow.implicitWidth + 8
+      width: wsRow.implicitWidth + 8
       Row {
-        id: leftRow
+        id: wsRow
         anchors.centerIn: parent
-        Btn { glyph: String.fromCodePoint(0xf08c7); onHit: root.run(["omarchy-shell", "shell", "summon", "omarchy.menu", "{\"menu\":\"apps\",\"browse\":true}"]) }
         Repeater {
-          model: root.apps
-          Btn {
+          model: root.spaces
+          Item {
             required property var modelData
-            icon: modelData.icon
-            mark: modelData.run
-            onHit: {
-              if (modelData.run && modelData.addr) root.run(["hyprctl", "eval", "hl.dispatch(hl.dsp.focus({ window = 'address:" + modelData.addr + "' }))"])
-              else root.run(["bash", "-c", "uwsm-app -- gtk-launch \"$1\"", "mono-dock", modelData.id])
+            width: 22; height: 22
+            Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 4; color: wh.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent" }
+            Text {
+              anchors.centerIn: parent
+              text: modelData.name
+              color: modelData.active ? "#ffffff" : modelData.busy ? "#a8a8aa" : "#5c5c5e"
+              font.family: root.font; font.pixelSize: 12; font.bold: modelData.active
             }
+            Rectangle { visible: modelData.active; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 3; width: 10; height: 2; radius: 1; color: "#ececed" }
+            HoverHandler { id: wh; cursorShape: Qt.PointingHandCursor }
+            MouseArea { anchors.fill: parent; onClicked: root.run(["hyprctl", "eval", "hl.dispatch(hl.dsp.focus({ workspace = '" + modelData.id + "' }))"]) }
           }
         }
       }
+      WheelHandler { onWheel: function(e) { root.run(["hyprctl", "eval", "hl.dispatch(hl.dsp.focus({ workspace = '" + (e.angleDelta.y > 0 ? "e-1" : "e+1") + "' }))"]) } }
     }
 
     // по центру: окна стола
@@ -138,9 +149,16 @@ Scope {
       anchors.right: parent.right; anchors.rightMargin: 6
       anchors.verticalCenter: parent.verticalCenter
       spacing: 4
+      // индикаторы Omarchy: включённый — белый, выключенный — тусклый; запись экрана — только пока идёт
       Pill {
-        width: 34
-        Btn { anchors.centerIn: parent; glyph: String.fromCodePoint(0xf0471); onHit: root.run(["omarchy-shell", "widgets", "openSettingsSection", "wifi"]) }
+        width: indRow.implicitWidth + 8
+        Row {
+          id: indRow
+          anchors.centerIn: parent
+          Btn { visible: root.recording; glyph: String.fromCodePoint(0xf044a); onHit: root.run(["omarchy-capture-screenrecording", "--stop-recording"]) }
+          Btn { glyph: String.fromCodePoint(0xf009b); dim: !root.dnd; onHit: root.run(["omarchy-toggle-notification-silencing"]) }
+          Btn { glyph: String.fromCodePoint(0xf0176); dim: !root.awake; onHit: root.run(["omarchy-toggle-idle"]) }
+        }
       }
       Pill {
         width: trayRow.implicitWidth + 8
@@ -153,7 +171,6 @@ Scope {
               id: ti
               required property var modelData
               icon: String(modelData.icon || "")
-              grey: false
               onHit: function(button) {
                 if (button === Qt.RightButton || ti.modelData.onlyMenu) {
                   if (ti.modelData.hasMenu) ti.modelData.display(win, ti.mapToItem(null, 0, 0).x, -4)

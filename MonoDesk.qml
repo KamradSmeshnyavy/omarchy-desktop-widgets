@@ -36,45 +36,68 @@ Scope {
   property var prev: null
   Process {
     id: probe
+    // только встроенные команды bash — один процесс раз в 2 с (CPU, RAM и Wi-Fi читаются ниже из /proc без процессов)
     command: ["bash", "-c",
-      "read -r _ u n s i w q sq st _ < /proc/stat; echo cpu $((u+n+s+i+w+q+sq+st)) $((i+w));" +
-      "awk '/^MemTotal|^MemAvailable/{printf \"%s \", $2} END{print \"\"}' /proc/meminfo | sed 's/^/mem /';" +
       // GPU: AMD — gpu_busy_percent и VRAM; Intel (i915, xe) — доля текущей частоты от наибольшей
-      "for d in /sys/class/drm/card[0-9]/device; do" +
+      "shopt -s nullglob; for d in /sys/class/drm/card[0-9]/device; do" +
       "  if [ -r $d/gpu_busy_percent ]; then echo gpu $(<$d/gpu_busy_percent) 100;" +
       "    [ -r $d/mem_info_vram_used ] && echo vram $(<$d/mem_info_vram_used) $(<$d/mem_info_vram_total); break; fi;" +
       "  c=${d%/device}; if [ -r $c/gt_act_freq_mhz ]; then echo gpu $(<$c/gt_act_freq_mhz) $(<$c/gt_max_freq_mhz); break; fi;" +
-      "  g=$(ls -d $c/gt/gt0 2>/dev/null); if [ -n \"$g\" ] && [ -r $g/rps_act_freq_mhz ]; then echo gpu $(<$g/rps_act_freq_mhz) $(<$g/rps_max_freq_mhz); break; fi;" +
+      "  g=$c/gt/gt0; if [ -r $g/rps_act_freq_mhz ]; then echo gpu $(<$g/rps_act_freq_mhz) $(<$g/rps_max_freq_mhz); break; fi;" +
       "  f=$d/tile0/gt0/freq0; if [ -r $f/act_freq ]; then echo gpu $(<$f/act_freq) $(<$f/max_freq); break; fi;" +
       "done;" +
       "for z in /sys/class/thermal/thermal_zone*; do case $(<$z/type) in x86_pkg_temp|TCPU|k10temp) echo tcpu $(<$z/temp); break;; esac; done;" +
-      "for h in /sys/class/hwmon/hwmon*; do case $(<$h/name) in amdgpu|nouveau|i915|xe) [ -r $h/temp1_input ] && { echo tgpu $(<$h/temp1_input); break; };; esac; done;" +
-      "nmcli -t -f IN-USE,SIGNAL dev wifi 2>/dev/null | awk -F: '$1==\"*\"{print \"sig\", $2; exit}'"]
+      "for h in /sys/class/hwmon/hwmon*; do case $(<$h/name) in amdgpu|nouveau|i915|xe) [ -r $h/temp1_input ] && { echo tgpu $(<$h/temp1_input); break; };; esac; done"]
     stdout: StdioCollector {
       onStreamFinished: {
-        var sig = -1, gpuSeen = false, tg = -1
+        var gpuSeen = false, tg = -1
         var lines = text.split("\n")
         for (var i = 0; i < lines.length; i++) {
           var f = lines[i].trim().split(/\s+/)
-          if (f[0] === "cpu") {
-            var total = Number(f[1]), idle = Number(f[2])
-            if (root.prev && total > root.prev.total)
-              root.cpu = Math.max(0, Math.min(1, 1 - (idle - root.prev.idle) / (total - root.prev.total)))
-            root.prev = { total: total, idle: idle }
-          } else if (f[0] === "mem" && Number(f[1]) > 0) root.ram = 1 - Number(f[2]) / Number(f[1])
-          else if (f[0] === "gpu" && Number(f[2]) > 0) { root.gpu = Math.min(1, Number(f[1]) / Number(f[2])); gpuSeen = true }
+          if (f[0] === "gpu" && Number(f[2]) > 0) { root.gpu = Math.min(1, Number(f[1]) / Number(f[2])); gpuSeen = true }
           else if (f[0] === "vram" && Number(f[2]) > 0) root.vram = Number(f[1]) / Number(f[2])
           else if (f[0] === "tcpu") root.tCpu = Number(f[1]) / 1000
           else if (f[0] === "tgpu") tg = Number(f[1]) / 1000
-          else if (f[0] === "sig") sig = Number(f[1])
         }
         if (!gpuSeen) root.gpu = -1
         root.tGpu = tg
-        root.signal = sig
       }
     }
   }
-  Timer { interval: 2000; repeat: true; running: root.on; triggeredOnStart: true; onTriggered: if (!probe.running) probe.running = true }
+  FileView {
+    id: statFile; path: "/proc/stat"; printErrors: false; blockLoading: true
+    onLoaded: {
+      var f = text().split("\n", 1)[0].trim().split(/\s+/), total = 0
+      for (var i = 1; i <= 8 && i < f.length; i++) total += Number(f[i])
+      var idle = Number(f[4]) + Number(f[5])
+      if (root.prev && total > root.prev.total)
+        root.cpu = Math.max(0, Math.min(1, 1 - (idle - root.prev.idle) / (total - root.prev.total)))
+      root.prev = { total: total, idle: idle }
+    }
+  }
+  FileView {
+    id: memFile; path: "/proc/meminfo"; printErrors: false; blockLoading: true
+    onLoaded: {
+      var t = text(), tot = /MemTotal:\s+(\d+)/.exec(t), av = /MemAvailable:\s+(\d+)/.exec(t)
+      if (tot && av && Number(tot[1]) > 0) root.ram = 1 - Number(av[1]) / Number(tot[1])
+    }
+  }
+  // сила Wi-Fi — nmcli раз в 30 с (/proc/net/wireless у этого драйвера пустой; сигнал меняется медленно)
+  Process {
+    id: wifiProbe
+    command: ["nmcli", "-t", "-f", "IN-USE,SIGNAL", "dev", "wifi"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var l = text.split("\n").filter(function(x) { return x.indexOf("*:") === 0 })
+        root.signal = l.length ? Number(l[0].split(":")[1]) : -1
+      }
+    }
+  }
+  Timer { interval: 30000; repeat: true; running: root.on; triggeredOnStart: true; onTriggered: if (!wifiProbe.running) wifiProbe.running = true }
+  Timer {
+    interval: 2000; repeat: true; running: root.on; triggeredOnStart: true
+    onTriggered: { statFile.reload(); memFile.reload(); if (!probe.running) probe.running = true }
+  }
 
   // ── Kurve: cava, только пока что-то играет ──
   readonly property bool playing: Mpris.players.values.some(function(p) { return p.isPlaying })
