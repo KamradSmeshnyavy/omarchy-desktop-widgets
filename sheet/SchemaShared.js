@@ -44,7 +44,10 @@ var PAGES = [
             ]),
             // Mono: ЭЛТ-шейдер терминала (kitty) — его cool-retro-term; omarchy-mono-crt
             section("Terminal", [
-                choice("mono.crt", "CRT shader", [opt("max", "Max", { dflt: true }), opt("medium", "Medium"), opt("eco", "Eco"), opt("always", "Always on"), opt("off", "Off")], { cap: "mono" })
+                choice("mono.crt", "CRT shader", [opt("max", "Max", { dflt: true }), opt("medium", "Medium"), opt("eco", "Eco"), opt("always", "Always on"), opt("off", "Off")], { cap: "mono" }),
+                // Vitreus Glass: окна как бар — от «точь-в-точь» до плотного стекла (omarchy-vitreus-glass)
+                choice("vitreus.glass", "Glass windows", [opt("bar", "Like the bar"), opt("soft", "Soft"), opt("dim", "Dimmed", { dflt: true }),
+                    opt("tinted", "Tinted"), opt("dense", "Dense"), opt("frost", "Frosted")], { cap: "vitreusGlass" })
             ]),
             section("Tube", [
                 toggle("crt.on", "Screen filter", { dflt: true, cap: "crt" }),

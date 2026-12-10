@@ -228,6 +228,11 @@ def state(keys):
     # Mono: ЭЛТ-шейдер терминала (omarchy-mono-crt) — у тем Mono
     mono = load_cmd(["omarchy-mono-crt", "get"]) or {}
     caps["mono"] = bool(mono.get("active"))
+    # Vitreus Glass: уровень читаемости окон (omarchy-vitreus-glass) — у темы, собранной в облике Glass
+    glass = load_cmd(["omarchy-vitreus-glass", "get"]) or {}
+    caps["vitreusGlass"] = bool(glass.get("active"))
+    if glass.get("level"):
+        values["vitreus.glass"] = glass["level"]
     if mono.get("crt"):
         values["mono.crt"] = mono["crt"]
     if any(k.startswith("reading.") for k in keys):
@@ -463,6 +468,9 @@ def setv(pairs):
         elif k == "mono.crt":
             if v:
                 run("omarchy-mono-crt", str(v))
+        elif k == "vitreus.glass":
+            if v:
+                run("omarchy-vitreus-glass", "set", str(v))
         elif k == "reading.on":
             run(str(CZ.parent.parent / "scripts/reading-mode.sh"), "on" if v else "off")
         elif k in READING_KEYS:
