@@ -190,7 +190,8 @@ Item {
   Timer { interval: 120; repeat: true; running: nav.shown && nav.active && !!nav.current
     onTriggered: {
       if (!nav.current) return
-      try { ringR.seen = nav.inView(nav.current); ringR.r = nav.rectOf(nav.current); nav.last = ringR.r }
+      // цель спряталась (Bruteon: плитки уходят под карточку раздела) — рамку не рисуем
+      try { ringR.seen = nav.inView(nav.current) && nav.valid(); ringR.r = nav.rectOf(nav.current); nav.last = ringR.r }
       catch (e) { if (!nav.recover()) ringR.seen = false }   // строку удалили — рамку на соседнюю на том же месте
     } }
 }

@@ -88,8 +88,10 @@ MenuBase {
       id: tiles
       anchors.fill: parent
       anchors.topMargin: 14
-      opacity: m.page === "" ? 1 : 0.18
-      scale: m.page === "" ? 1 : 1.12
+      // открыт раздел — плитки уходят совсем (полупрозрачные за карточкой выглядели грязно), с ними и рамка фокуса
+      opacity: m.page === "" ? 1 : 0
+      visible: opacity > 0.01
+      scale: m.page === "" ? 1 : 1.08
       enabled: m.page === ""
       Behavior on opacity { NumberAnimation { duration: 220 } }
       Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
