@@ -173,7 +173,8 @@ Item {
     "fantasy":   { settingsSkin: "fantasy", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "fantasy", powerStyle: "edge", clipboardPanel: "stock" },
     "angelos":   { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "angelos", powerStyle: "edge", clipboardPanel: "stock" },
     // Mono: Super+M — его KDE Control Station (menus/MenuMono.qml)
-    "mono":      { settingsSkin: "mono", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "mono", powerStyle: "edge", clipboardPanel: "stock" }
+    "mono":      { settingsSkin: "mono", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "mono", powerStyle: "edge", clipboardPanel: "stock" },
+    "wired":     { settingsSkin: "wired", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "wired", powerStyle: "edge", clipboardPanel: "stock" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -447,7 +448,7 @@ Item {
   property string sheetSkin: "space"
   readonly property var sheetFiles: ({ space: "Sheet", vitreus: "Sheet", crt: "SheetCrt", modern: "SheetModern", rumda: "SheetRumda",
     yami: "SheetYami", bruteon: "SheetBrute", cozytile: "SheetCozy", surface: "SheetSurface", unit3: "SheetUnit3",
-    dotmatrix: "SheetDots", glyph: "SheetGlyph", quest: "SheetQuest", room: "SheetRoom", handheld: "SheetHh", fantasy: "SheetFx", mono: "SheetMono" })
+    dotmatrix: "SheetDots", glyph: "SheetGlyph", quest: "SheetQuest", room: "SheetRoom", handheld: "SheetHh", fantasy: "SheetFx", mono: "SheetMono", wired: "SheetWired" })
   function skinNow() {
     var v = String(value("settingsSkin") || "auto")
     if (v === "auto") v = String(partFor("settingsSkin") || "space")
@@ -734,6 +735,11 @@ Item {
     host: root
   }
 
+  // дашборд Wired — карточки «[ node NN ]» (DashWired.qml); в нём же счётчик времени в приложениях
+  DashWired {
+    host: root
+  }
+
   DotMatrixDashboard {
     host: root
   }
@@ -778,6 +784,8 @@ Item {
   MenuShell { host: root; kind: "handheld"; source: Qt.resolvedUrl("menus/MenuHh.qml"); dim: 0.55 }
   MenuShell { host: root; kind: "fantasy"; source: Qt.resolvedUrl("menus/MenuFx.qml"); dim: 0.55 }
   MenuShell { host: root; kind: "mono"; source: Qt.resolvedUrl("menus/MenuMono.qml"); dim: 0; ring: "#f2f2f3" }
+  // Wired: «layers» — стопка карточек-слоёв, погружение j/k (menus/MenuWired.qml)
+  MenuShell { host: root; kind: "wired"; source: Qt.resolvedUrl("menus/MenuWired.qml"); dim: 0.35 }
   // плеер райса по Super+Alt+M (playerStyle)
   PlayerHost { id: playerHost; host: root }
   PlayerFull { host: root; card: playerHost }
