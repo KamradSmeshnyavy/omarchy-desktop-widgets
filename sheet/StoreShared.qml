@@ -17,8 +17,11 @@ Singleton {
   property var pending: ({})
   property bool loaded: false
 
+  // значения изменили, пока их читали: прочитанное устарело — его не берём и читаем заново
+  property bool stale: false
   function refresh() {
-    if (stateProc.running) return
+    if (stateProc.running) { stale = true; return }
+    stale = false
     stateProc.command = ["/usr/bin/python3", "-I", py, "state"].concat(Schema.keys())
     stateProc.running = true
   }
@@ -26,6 +29,7 @@ Singleton {
     id: stateProc
     stdout: StdioCollector {
       onStreamFinished: {
+        if (root.stale && root.loaded) { refreshLater.restart(); return }
         try {
           var d = JSON.parse(text)
           root.values = Object.assign({}, d.values, root.pending)
@@ -50,6 +54,7 @@ Singleton {
     }
     values = next
     pending = p
+    if (stateProc.running) stale = true
     flushTimer.restart()
   }
   Timer { id: flushTimer; interval: 140; onTriggered: root.flush() }

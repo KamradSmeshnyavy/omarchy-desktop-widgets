@@ -176,7 +176,7 @@ Item {
     "mono":      { settingsSkin: "mono", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "mono", powerStyle: "edge", clipboardPanel: "stock" },
     "wired":     { settingsSkin: "wired", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "wired", powerStyle: "edge", clipboardPanel: "stock" },
     // HEX: Super+M — консоль в духе msfconsole (menus/MenuHx.qml)
-    "hex":       { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "hex", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "tree" }
+    "hex":       { settingsSkin: "hex", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "hex", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "tree" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -450,7 +450,7 @@ Item {
   property string sheetSkin: "space"
   readonly property var sheetFiles: ({ space: "Sheet", vitreus: "Sheet", crt: "SheetCrt", modern: "SheetModern", rumda: "SheetRumda",
     yami: "SheetYami", bruteon: "SheetBrute", cozytile: "SheetCozy", surface: "SheetSurface", unit3: "SheetUnit3",
-    dotmatrix: "SheetDots", glyph: "SheetGlyph", quest: "SheetQuest", room: "SheetRoom", handheld: "SheetHh", fantasy: "SheetFx", mono: "SheetMono", wired: "SheetWired" })
+    dotmatrix: "SheetDots", glyph: "SheetGlyph", quest: "SheetQuest", room: "SheetRoom", handheld: "SheetHh", fantasy: "SheetFx", mono: "SheetMono", wired: "SheetWired", hex: "SheetHx" })
   function skinNow() {
     var v = String(value("settingsSkin") || "auto")
     if (v === "auto") v = String(partFor("settingsSkin") || "space")

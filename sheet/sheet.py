@@ -10,6 +10,7 @@
   w.<ключ>                  настройка виджетов (widgets.json) — твиком Customizer.
   look.<ключ>               вид обоев (wallpaper-look.json).
   idle.lock / idle.screensaver   минуты (в shell.json — секунды).
+  hex.<ключ>                райс HEX (hex.json): расшифровка, живые обои, звуки активности.
   part.picker / part.launcher / part.lock   стиль пикера, скин лаунчера, дизайн лока — `apply` Customizer.
   bar.tray.<часть> / bar.title / bar.titleLength   раскладка бара glyph-rice в shell.json (как прежняя Prefs).
   reading.on / reading.tone / reading.invert / reading.texture   режим чтения Customizer: вкл/выкл —
@@ -228,6 +229,9 @@ def state(keys):
     # Mono: ЭЛТ-шейдер терминала (omarchy-mono-crt) — у тем Mono
     mono = load_cmd(["omarchy-mono-crt", "get"]) or {}
     caps["mono"] = bool(mono.get("active"))
+    # HEX: расшифровка, живые обои, звуки активности (~/.config/omarchy/hex.json) — у райса HEX
+    caps["hex"] = cur_rice() == "hex"
+    values.update({"hex." + k: v for k, v in (load(CFG / "hex.json", {}) or {}).items() if "hex." + k in keys})
     # Vitreus Glass: уровень читаемости окон (omarchy-vitreus-glass) — у темы, собранной в облике Glass
     glass = load_cmd(["omarchy-vitreus-glass", "get"]) or {}
     caps["vitreusGlass"] = bool(glass.get("active"))
@@ -468,6 +472,13 @@ def setv(pairs):
         elif k == "mono.crt":
             if v:
                 run("omarchy-mono-crt", str(v))
+        elif k.startswith("hex."):
+            d = load(CFG / "hex.json", {}) or {}
+            if v is None:
+                d.pop(k[4:], None)
+            else:
+                d[k[4:]] = v
+            write(CFG / "hex.json", d)
         elif k == "vitreus.glass":
             if v:
                 run("omarchy-vitreus-glass", "set", str(v))
