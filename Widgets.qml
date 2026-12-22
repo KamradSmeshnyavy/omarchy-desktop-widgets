@@ -116,7 +116,7 @@ Item {
     // Меню выключения: edge — полоса у края (PowerMenu), glyph — столбец слов Doto из glyph-rice (glyph/GlyphPower)
     powerStyle: "auto",
     // Обзор столов: grid — сетка столов с живыми окнами (Overview), starmap — звёздная карта Space (OverviewStarmap),
-    // voyage — его звёздная карта, table — все окна таблицей (OverviewTable, Retro CRT)
+    // voyage — его звёздная карта, table — все окна таблицей (OverviewTable, Retro CRT), tree — дерево tmux (OverviewHx, HEX)
     overviewStyle: "auto",
     bootIntro: true,           // заставка Modern при входе в сеанс (BootModern.qml), раз за вход
     settingsSkin: "auto",       // облик панели настроек (Super+Alt+I): auto — по райсу, или space, vitreus, crt, modern, rumda, yami, bruteon, cozytile, surface, unit3, dotmatrix, glyph
@@ -176,7 +176,7 @@ Item {
     "mono":      { settingsSkin: "mono", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "mono", powerStyle: "edge", clipboardPanel: "stock" },
     "wired":     { settingsSkin: "wired", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "wired", powerStyle: "edge", clipboardPanel: "stock" },
     // HEX: Super+M — консоль в духе msfconsole (menus/MenuHx.qml)
-    "hex":       { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "hex", powerStyle: "edge", clipboardPanel: "stock" }
+    "hex":       { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "hex", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "tree" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -853,6 +853,12 @@ Item {
   LazyLoader {
     active: root.overviewOpen && root.value("overviewStyle") === "table"
     OverviewTable { host: root }
+  }
+
+  // tree — «choose-tree» из tmux: дерево столов, окон и окон tmux с превью (HEX, OverviewHx.qml)
+  LazyLoader {
+    active: root.overviewOpen && root.value("overviewStyle") === "tree"
+    OverviewHx { host: root }
   }
 
   // voyage — звёздная карта elifouts (voyage/Voyage.qml) как у него: живёт, пока идёт взлёт / полёт / посадка; повторный
