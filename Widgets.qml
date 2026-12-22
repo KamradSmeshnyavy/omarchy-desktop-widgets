@@ -829,6 +829,8 @@ Item {
   HxXray { id: hxXray }
   // командная строка стола HEX: Super+Shift+;
   HxCmd { id: hxCmd; host: root }
+  // новые окна проступают из шестнадцатеричных цифр (HEX)
+  HxBreach {}
 
   // звёздная карта Space: создаётся, только пока открыта (живые превью окон, шейдер неба)
   LazyLoader {

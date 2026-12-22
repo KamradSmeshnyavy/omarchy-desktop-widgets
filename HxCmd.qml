@@ -127,6 +127,8 @@ Scope {
     { n: "awake", h: "stay awake or allow idle", go: () => run(["omarchy-toggle-idle"]) },
     { n: "profile", a: "<name>", h: "profile of this rice", opts: () => profiles, go: (v, o) => run([Quickshell.env("HOME") + "/.config/omarchy/plugins/kamradsmeshnyavy.customizer/customizer.sh", "apply", "presets", o.path]) },
     { n: "theme", a: "<name>", h: "Omarchy theme", opts: () => themes, go: v => run(["omarchy", "theme", "set", v]) },
+    { n: "decode", a: "<off|text|windows|all>", h: "decode effect", opts: () => [{ v: "off", t: "none" }, { v: "text", t: "labels" }, { v: "windows", t: "labels and new windows" }, { v: "all", t: "also windows of the workspace you switch to" }]
+      .map(o => ({ v: o.v, t: o.t + (pal.decode === o.v ? "  (now)" : "") })), go: v => pal.optFile.setText(JSON.stringify(Object.assign({}, pal.opt, { decode: v }), null, 2) + "\n") },
     { n: "wall", a: "[file]", h: "next wallpaper or a chosen one", opts: () => walls, go: (v, o) => run(o ? ["omarchy", "theme", "bg", "set", o.path] : ["omarchy-theme-bg-next"]) },
     { n: "timer", a: "<minutes>", h: "start a timer", free: /^\d{1,4}$/, go: v => shell("widgets", "timerStart", v) },
     { n: "alarm", a: "<hh:mm>", h: "set the alarm", free: /^([01]?\d|2[0-3]):[0-5]\d$/, go: v => shell("widgets", "alarmSet", v) },

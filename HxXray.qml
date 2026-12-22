@@ -27,6 +27,7 @@ Scope {
   Timer { id: guard; interval: 120000; onTriggered: ray.on = false }
 
   HxPal { id: pal }
+  readonly property var palette_: pal
   FileView {
     path: Quickshell.env("HOME") + "/.config/omarchy/hex.json"
     watchChanges: true; printErrors: false
@@ -118,9 +119,10 @@ Scope {
                 id: head
                 width: parent.width; height: glass.rh + 4
                 color: pal.accent
-                SpaceDecode {
+                HxDecode {
+                  pal: ray.palette_
                   x: glass.cw; anchors.verticalCenter: parent.verticalCenter
-                  text: String(win.w.class || "?"); caps: false; family: pal.font; size: pal.size; color: pal.bg; font.bold: true
+                  value: String(win.w.class || "?"); color: pal.bg; font.bold: true
                 }
                 T { anchors { right: parent.right; rightMargin: glass.cw; verticalCenter: parent.verticalCenter } text: "pid " + win.w.pid; color: pal.bg }
               }
@@ -134,7 +136,7 @@ Scope {
                     required property int index
                     readonly property var r: win.rows[index] || ["", "", "fg"]
                     T { width: glass.cw * 6; text: line.r[0]; color: pal.dim }
-                    T { width: head.width - glass.cw * 8; text: line.r[1]; color: ray.role(line.r[2]) }
+                    HxDecode { pal: ray.palette_; height: glass.rh; elide: Text.ElideRight; width: head.width - glass.cw * 8; value: line.r[1]; color: ray.role(line.r[2]) }
                   }
                 }
               }
