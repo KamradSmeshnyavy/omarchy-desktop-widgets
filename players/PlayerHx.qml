@@ -12,12 +12,15 @@ PlayerBase {
   readonly property bool has: mpTitle !== "" && mpTitle !== "NO SIGNAL"
 
   Parts.HxPal { id: pal }
+  // HEX Minimal: без шапки и списка прошлых треков, спектр — рядом с обложкой, время — по краям полосы
+  readonly property bool calm: pal.look.variant === "minimal"
+  readonly property int lift: calm ? Math.round(rh / 2) : 0   // название стоит на верхней линии рамки
   readonly property var look: pal
   TextMetrics { id: ch; font.family: pal.font; font.pixelSize: pal.size; text: "0" }
   readonly property real cw: ch.advanceWidth
   readonly property int rh: pal.size + 5
   readonly property int cols: 60                     // знаков внутри рамки
-  implicitWidth: Math.round(cw * (cols + 3)); implicitHeight: rh + 2 + 6 + 9 * (pal.size + 2) + 8 + rh * 3 + 4 + rh * 2 + 8
+  implicitWidth: Math.round(cw * (cols + 3)); implicitHeight: (calm ? rh + lift : rh + 2 + 6 + 8 + rh * 3) + 9 * (pal.size + 2) + 4 + rh * 2 + 8
   skin: mkSkin({ font: pal.font, ink: pal.fg, dim: pal.dim, bg: pal.bg, panel: pal.bg, line: pal.accent, accent: pal.accent,
     onAccent: pal.bg, radius: 0, border: 1, strip: true, glyphs: ["<<", "||", " > ", ">>"] })
 
@@ -55,21 +58,28 @@ PlayerBase {
   onArtistChanged: settle.restart()
 
   Rectangle {
-    anchors.fill: parent
+    anchors { fill: parent; topMargin: p.lift }
     color: pal.bg
     border { width: 1; color: pal.accent }
     MouseArea { anchors.fill: parent }
   }
   Rectangle {
     id: head
+    visible: !p.calm
     width: parent.width; height: p.rh + 2; color: pal.accent
     T { x: p.cw; height: parent.height; text: "player"; color: pal.bg; font.bold: true }
     T { anchors { right: parent.right; rightMargin: p.cw } height: parent.height; text: (p.mpSource ? p.mpSource.toLowerCase() + "  " : "") + (!p.has ? "stopped" : p.mpPlaying ? "playing" : "paused"); color: pal.bg }
   }
 
+  Rectangle {
+    visible: p.calm
+    x: p.cw * 2; y: 0; width: cap.implicitWidth + p.cw * 2; height: p.rh; color: pal.bg
+    T { id: cap; x: p.cw; text: !p.has ? "player" : p.mpSource ? p.mpSource.toLowerCase() : "player"; color: pal.accent; font.bold: true }
+  }
+
   Item {
     id: main
-    x: Math.round(p.cw * 1.5); y: head.height + 6
+    x: Math.round(p.cw * 1.5); y: p.calm ? p.rh - 4 + p.lift : head.height + 6
     width: Math.round(p.cw * p.cols); height: parent.height - y - 8
 
     // обложка: крупные пиксели картинки сквозь трафарет из знаков
@@ -119,9 +129,9 @@ PlayerBase {
       T { width: parent.width; text: p.artist; color: pal.accent }
       T { width: parent.width; text: p.mpAlbum; color: pal.dim }
       Item { width: 1; height: Math.round(p.rh / 2) }
-      T { text: "played before"; color: pal.accent2 }
+      T { visible: !p.calm; text: "played before"; color: pal.accent2 }
       Repeater {
-        model: 3
+        model: p.calm ? 0 : 3
         Row {
           id: was
           required property int index
@@ -135,7 +145,8 @@ PlayerBase {
     // спектр: сетка точек нарисована один раз, столбики — шторки цвета фона
     Item {
       id: viz
-      y: art.height + 8; width: parent.width; height: p.rh * 3
+      x: p.calm ? art.width + p.cw * 2 : 0; y: p.calm ? art.height - height : art.height + 8
+      width: parent.width - x; height: p.rh * 3
       readonly property int n: Math.floor(width / 8)
       clip: true
       Canvas {
@@ -164,8 +175,8 @@ PlayerBase {
 
     T {
       id: bar
-      y: viz.y + viz.height + 4
-      readonly property int n: p.cols - 2
+      x: p.calm ? p.cw * 6 : 0; y: viz.y + viz.height + (p.calm ? 6 : 4)
+      readonly property int n: p.cols - (p.calm ? 14 : 2)
       readonly property int f: Math.round(p.frac * (n - 1))
       text: "[" + (p.has ? "=".repeat(f) + ">" + "-".repeat(n - 1 - f) : "-".repeat(n)) + "]"
       color: pal.accent
@@ -175,7 +186,9 @@ PlayerBase {
         onPositionChanged: m => p.seekAt(m.x - p.cw, width - p.cw * 2)
       }
     }
-    T { y: bar.y + p.rh; text: p.has ? p.fmt(p.mpPosition) + "/" + (p.mpLength > 1 ? p.fmt(p.mpLength) : "live") : "0:00/0:00"; color: pal.fg }
+    T { visible: p.calm; y: bar.y; text: p.has ? p.fmt(p.mpPosition) : "0:00"; color: pal.fg }
+    T { visible: p.calm; y: bar.y; anchors.right: parent.right; text: p.has ? p.mpLength > 1 ? p.fmt(p.mpLength) : "live" : "0:00"; color: pal.dim }
+    T { visible: !p.calm; y: bar.y + p.rh; text: p.has ? p.fmt(p.mpPosition) + "/" + (p.mpLength > 1 ? p.fmt(p.mpLength) : "live") : "0:00/0:00"; color: pal.fg }
     Row {
       y: bar.y + p.rh; anchors.right: parent.right; spacing: p.cw
       Btn { label: "<<"; onHit: p.act(0) }

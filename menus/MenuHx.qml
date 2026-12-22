@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
@@ -8,10 +9,13 @@ import ".." as Parts
 // Меню Super+M райса HEX — консоль в духе msfconsole: слева дерево модулей с живым состоянием, справа «Module options»
 // выбранного (имя, значение, что делает), внизу журнал и приглашение «hex auxiliary(network/wifi) > ».
 // Два способа сразу: стрелки / hjkl и Enter, как в других меню, — или печатать: любая другая буква начинает команду.
-//   use network/wifi · set volume 40 · set dnd on · run · back · search blue · help · exit;  Tab — дополнить, ↑ — история.
+//   use network/wifi · set volume 40 · set dnd on · open telegram · menu telegram · run · back · search blue · man volume · exit;  Tab — дополнить, ↑ — история.
 // Имена можно сокращать, set работает из любого места. wifi, bluetooth и звук — общий SectionBody (списки, пароли, DNS).
 // Модуль: { id, group, path, info, value, sec — раздел SectionBody, opts() — настройки, go() — что делает run }.
-// Настройка: { n, v, d — описание, act() — Enter, adj(±1) — ←→, set(строка) → ошибка или "", vals — варианты для Tab }.
+// Настройка: { n, v, d — описание, act() — Enter, adj(±1) — ←→, set(строка) → ошибка или "", vals — варианты для Tab,
+//   accept — что принимает set, для справки }. Широкая строка (wide: true): v во всю ширину, d — метка справа, more() — →.
+// Трей: → открывает меню программы прямо здесь, с вложенными. Уведомления: Enter — весь текст, → — к окну программы.
+// Справка (? или man [модуль | настройка | команда]; «help» с буквы h не набрать — это «назад») — страница на месте настроек: клавиши, команды и всё о текущем модуле.
 MenuBase {
   id: m
   body: sbody
@@ -66,6 +70,114 @@ MenuBase {
     onFileChanged: reload()
     onLoaded: { try { m.timer = JSON.parse(text()) } catch (e) { m.timer = {} } }
   }
+  // подсветка клавиатуры: [сейчас, всего ступеней]
+  property var keylight: [0, 0]
+  Process {
+    id: keyProbe
+    command: ["sh", "-c", "for d in /sys/class/leds/*kbd_backlight; do cat \"$d/brightness\" \"$d/max_brightness\" 2>/dev/null; break; done"]
+    stdout: StdioCollector { onStreamFinished: { var l = text.trim().split("\n").map(Number); m.keylight = l.length > 1 && l[1] > 0 ? l : [0, 0] } }
+  }
+  function setKeylight(n) { keylight = [n, keylight[1]]; run(["brightnessctl", "-q", "-d", "*kbd_backlight", "set", String(n)]) }
+  property string lan: ""
+  Process {
+    id: lanProbe
+    command: ["sh", "-c", "ip -4 -o addr show scope global 2>/dev/null | awk '$2 ~ /^(en|eth|wl|ww|usb)/ {split($4, a, \"/\"); print a[1]; exit}'"]
+    stdout: StdioCollector { onStreamFinished: m.lan = text.trim() }
+  }
+
+  // ── трей: меню программ прямо в консоли ──
+  property var trayItem: null
+  property var stack: []           // [{ opener, title }] — открытые вложенные меню
+  QsMenuOpener { id: rootMenu; menu: m.trayItem ? m.trayItem.menu : null }
+  Component { id: subMenu; QsMenuOpener {} }
+  function trayName(it) { return String(it.title || it.tooltipTitle || it.id) }
+  function dropStack() { var l = stack; stack = []; for (var i = l.length - 1; i >= 0; i--) l[i].opener.destroy() }
+  function openTray(it) {
+    if (!it.hasMenu) { say("-", trayName(it) + " has no menu"); return }
+    var i = mods.findIndex(x => x.id === "tray")
+    if (page !== "tray") use(i)
+    dropStack(); trayItem = it; row = 0
+  }
+  function startTray(it) { if (it.onlyMenu) openTray(it); else { close(); it.activate() } }
+  function deeper(e) { var o = subMenu.createObject(m, { menu: e }); if (o) { stack = stack.concat([{ opener: o, title: String(e.text || "") }]); row = 0 } }
+  function findTray(q) { var all = SystemTray.items.values, hit = match(all.map(trayName), q); return hit ? all.find(it => trayName(it) === hit) : null }
+  function trayRows() {
+    if (!trayItem) {
+      var all = SystemTray.items.values
+      return all.length ? all.map(it => ({ n: "", wide: true, v: trayName(it), d: it.hasMenu ? "menu >" : "", hot: it.status === Status.NeedsAttention, act: () => startTray(it), more: it.hasMenu ? () => openTray(it) : null })) : []
+    }
+    var kids = (stack.length ? stack[stack.length - 1].opener : rootMenu).children, out = []
+    var list = kids && kids.values ? kids.values : []
+    list.forEach(e => {
+      if (e.isSeparator) return
+      // первая строка многих меню — имя самой программы
+      if (!stack.length && !out.length && e.hasChildren && String(e.text).toLowerCase() === trayName(trayItem).toLowerCase()) return
+      var on = e.checkState === Qt.Checked, box = e.buttonType === QsMenuButtonType.CheckBox, dot = e.buttonType === QsMenuButtonType.RadioButton
+      out.push({ n: "", wide: true, dead: !e.enabled, d: e.hasChildren ? ">" : "",
+        v: (box ? on ? "[x] " : "[ ] " : dot ? on ? "(x) " : "( ) " : "") + String(e.text || "").replace(/_(?=\S)/, ""),
+        act: () => { if (e.hasChildren) deeper(e); else { e.triggered(); close() } }, more: e.hasChildren ? () => deeper(e) : null })
+    })
+    var path = [trayName(trayItem)].concat(stack.map(x => x.title)).join(" > ")
+    return [{ head: true, dead: true, n: "", wide: true, v: path, d: "< back" }].concat(out.length ? out : [{ dead: true, n: "", wide: true, v: "empty menu", d: "" }])
+  }
+
+  // ── уведомления: журнал на диске ──
+  property var msgs: []
+  property int opened: -1
+  property bool armed: false       // «clear» ждёт второго Enter
+  Process {
+    id: msgProc
+    command: ["bash", "-c", "cd ~/.local/state/omarchy/notifications/history 2>/dev/null || exit 0; command ls -t -- *.json 2>/dev/null | head -n 40 | xargs -r -d '\\n' jq -c '{app, summary, body, timestamp, urgency}' 2>/dev/null"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var out = []
+        text.split("\n").forEach(l => { if (l) try { out.push(JSON.parse(l)) } catch (e) {} })
+        m.msgs = out.sort((a, b) => Number(b.timestamp) - Number(a.timestamp))
+      }
+    }
+  }
+  function winOf(app) {
+    var plain = x => String(x || "").toLowerCase().replace(/[^a-z0-9а-я]/g, ""), a = plain(app)
+    return a === "" ? null : Hyprland.toplevels.values.find(t => {
+      var c = plain((t.wayland && t.wayland.appId) || (t.lastIpcObject && t.lastIpcObject.class))
+      return c !== "" && (c.indexOf(a) !== -1 || a.indexOf(c) !== -1)
+    }) || null
+  }
+  // к окну — когда меню уже отдало клавиатуру, иначе фокус вернётся к прежнему
+  function jump(w) {
+    close()
+    run(["sh", "-c", "sleep 0.25; hyprctl eval \"$1\"", "sh", "hl.dispatch(hl.dsp.focus({ window = 'address:0x" + String(w.address).replace(/^0x/, "") + "' }))"])
+  }
+  function wrap(t, n) {
+    var out = []
+    String(t).split("\n").forEach(l => {
+      var cur = ""
+      l.split(/\s+/).forEach(x => {
+        while (x.length > n) { if (cur) { out.push(cur); cur = "" } out.push(x.slice(0, n)); x = x.slice(n) }
+        if (cur && cur.length + x.length + 1 > n) { out.push(cur); cur = x } else cur = cur ? cur + " " + x : x
+      })
+      if (cur) out.push(cur)
+    })
+    return out
+  }
+  function msgRows() {
+    var out = [], today = new Date().toDateString()
+    msgs.forEach((n, i) => {
+      var d = new Date(Number(n.timestamp)), w = winOf(n.app)
+      out.push({ n: "", wide: true, hot: n.urgency >= 2, d: w ? "window >" : "",
+        v: (n.urgency >= 2 ? "[!] " : n.urgency < 1 ? "[*] " : "[+] ") + Qt.formatDateTime(d, d.toDateString() === today ? "HH:mm" : "dd.MM") + "  " + ((n.app ? n.app + ": " : "") + (n.summary || n.body)).replace(/\s+/g, " "),
+        act: () => { opened = opened === i ? -1 : i }, more: w ? () => jump(w) : null })
+      if (opened === i) wrap([n.summary, String(n.body || "").replace(/<[^>]+>/g, "")].filter(x => x).join("\n"), Math.max(20, Math.floor(pane.width / cw) - 6))
+        .slice(0, 14).forEach(l => out.push({ dead: true, n: "", wide: true, v: "    " + l, d: "" }))
+    })
+    return out
+  }
+  function clearLog() {
+    if (!armed) { armed = true; say("*", "clear the whole log? enter again"); return }
+    armed = false; msgs = []; shell("notifications", "clear"); say("+", "log cleared")
+  }
+  onRowChanged: armed = false
+
   function probe() { if (!vpnProbe.running) vpnProbe.running = true; if (!tlpProbe.running) tlpProbe.running = true }
   Timer { interval: 8000; repeat: true; running: m.open; onTriggered: m.probe() }
   Timer { id: soon; interval: 2500; onTriggered: m.probe() }
@@ -119,10 +231,13 @@ MenuBase {
       go: () => { md.scanBt(); return "scanning for devices" } },
     { id: "vpn", group: "auxiliary", path: "network/vpn", info: "where your traffic leaves from",
       value: vpn.active ? String(vpn.place || vpn.country || vpn.label || "up").toLowerCase() : "exposed", bad: !vpn.active,
-      opts: () => { var ts = vpn.tailscale || {}, x = vpn.v2rayn || {}
+      opts: () => { var ts = vpn.tailscale || {}, x = vpn.v2rayn || {}, icon = SystemTray.items.values.find(i => /v2rayn/i.test(i.id + i.title))
         return [info("EXIT", vpn.active ? String(vpn.place || vpn.country || vpn.label || vpn.active) : "none, your own address", "exit point"),
           ts.present ? flag("TAILSCALE", !!ts.up, ts.exit ? "exit node " + (ts.city || ts.name) : "no exit node", () => { run(["omarchy-wired-vpn", "tailscale"]); soon.restart() }) : info("TAILSCALE", "absent", "not installed"),
-          info("V2RAYN", x.present ? (x.up ? x.name || "up" : "down") : "absent", "driven by its own window")] },
+          icon ? { n: "V2RAYN", v: x.up ? x.name || "up" : "down", d: "enter: its menu", act: () => openTray(icon), more: () => openTray(icon) }
+            : info("V2RAYN", x.present ? (x.up ? x.name || "up" : "down") : "absent", "not running"),
+          lan ? { n: "ADDRESS", v: lan, d: "enter: copy", act: () => { run(["wl-copy", lan]); say("+", "copied " + lan) } } : info("ADDRESS", "none", "no local network"),
+          { n: "RECHECK", v: "run", d: "check the exit again", act: () => { probe(); say("*", "probing the exit") } }] },
       go: () => { probe(); return "probing the exit" } },
     { id: "audio", group: "encoder", path: "audio/mixer", sec: "audio", info: "volume, microphone, inputs and outputs",
       value: !st ? "" : st.muted ? "mute" : pct(st.vol), bad: !!st && st.muted,
@@ -135,7 +250,10 @@ MenuBase {
     { id: "display", group: "encoder", path: "video/display", info: "brightness and colour temperature",
       value: !st || st.bright < 0 ? "" : pct(st.bright) + (st.night ? " night" : ""),
       opts: () => [level("BRIGHTNESS", st.bright, "panel backlight", v => st.setBright(v)),
-        flag("NIGHT", st.night, "warm colours", () => st.toggleNight()), flag("READING", st.reading, "reading mode", () => st.toggleReading())],
+        flag("NIGHT", st.night, "warm colours", () => st.toggleNight()), flag("READING", st.reading, "reading mode", () => st.toggleReading())]
+        .concat(keylight[1] > 0 ? [Object.assign(pick("KEYLIGHT", keyNames[Math.min(keylight[0], keyNames.length - 1)], keyNames, "keyboard backlight", v => setKeylight(keyNames.indexOf(v))))] : [],
+        [{ n: "SHOT", v: "run", d: "screenshot of a region", act: () => { close(); later("omarchy-capture-screenshot") } },
+        { n: "TEXT", v: "run", d: "copy text from the screen", act: () => { close(); later("omarchy-capture-text") } }]),
       go: () => { st.toggleNight(); return "night light " + (st.night ? "on" : "off") } },
     { id: "hex", group: "payload", path: "hex/profile", info: "the look and the behaviour of the rice",
       value: pal.profile,
@@ -146,57 +264,120 @@ MenuBase {
           pick("DECODE", pal.decode, ["off", "text", "windows", "windows++", "all"], "decode effect", v => save({ decode: v })),
           pick("ACTIVITY", pal.activity, ["off", "events", "net", "keys", "all"], "activity sounds", v => save({ activity: v })),
           level("ACTVOLUME", pal.activityVolume / 100, "their volume", v => save({ activityVolume: Math.round(v * 100) }), 0.1),
-          pick("WALL", String(pal.opt.wall || "empty"), ["empty", "always", "ac", "empty-ac", "off"], "when the live wallpaper moves", v => save({ wall: v })),
+          pick("WALL", String(pal.opt.wall || "empty"), ["empty", "always", "ac", "empty-ac", "off"], "when the wallpaper moves", v => save({ wall: v })),
           flag("MASK", pal.opt.mask !== false, "hide outside addresses", () => save({ mask: pal.opt.mask === false }))] },
       go: () => { step(1); return "next profile" } },
     { id: "alerts", group: "post", path: "session/alerts", info: "notifications",
       value: !st ? "" : st.dnd ? "dnd" : st.notes.length + " new", bad: !!st && st.dnd,
       opts: () => [flag("DND", st.dnd, "do not disturb", () => st.toggleDnd()),
-        { n: "LOG", v: "open", d: "show the recent ones on screen", act: () => { close(); shell("notifications", "showHistory") } }]
-        .concat(st.notes.slice(0, 6).map((n, i) => info(i ? "" : "RECENT", String(n.app || "").toLowerCase(), String(n.summary || n.body || "").replace(/\s+/g, " ")))),
+        { n: "REPLAY", v: "run", d: "recent ones on screen", act: () => { close(); shell("notifications", "showHistory") } },
+        { n: "DISMISS", v: "run", d: "hide those on screen", act: () => { shell("notifications", "dismissAll"); say("+", "dismissed") } },
+        { n: "CLEAR", v: String(msgs.length), d: "delete the log; enter twice", act: () => clearLog() }]
+        .concat(msgs.length ? [{ head: true, dead: true, n: "", wide: true, v: "log", d: "" }] : [], msgRows()),
       go: () => { close(); shell("notifications", "showHistory"); return "" } },
     { id: "clock", group: "post", path: "session/clock", info: "timer and alarm",
       value: Number(timer.timerEnd) > 0 ? "timer" : timer.alarmOn ? String(timer.alarm) : "idle",
-      opts: () => [{ n: "TIMER", v: Number(timer.timerEnd) > 0 ? "until " + Qt.formatTime(new Date(Number(timer.timerEnd)), "HH:mm") : "off", d: "minutes; enter: 25 min or stop", vals: ["5", "10", "25", "45"],
+      opts: () => [{ n: "TIMER", v: Number(timer.timerEnd) > 0 ? "until " + Qt.formatTime(new Date(Number(timer.timerEnd)), "HH:mm") : "off", d: "minutes; enter: 25 or stop", vals: ["off", "5", "10", "25", "45"], accept: "minutes, off",
           act: () => Number(timer.timerEnd) > 0 ? shell("widgets", "timerCancel") : shell("widgets", "timerStart", "25"),
           set: s => { if (s === "off") { shell("widgets", "timerCancel"); return "" } if (!/^\d{1,4}$/.test(s) || !Number(s)) return "expected minutes"; shell("widgets", "timerStart", s); return "" } },
-        { n: "ALARM", v: String(timer.alarm || "07:00") + (timer.alarmOn ? "" : " off"), on: !!timer.alarmOn, d: "hh:mm; enter: on or off", vals: ["off"], act: () => shell("widgets", "alarmToggle"),
+        { n: "ALARM", v: String(timer.alarm || "07:00") + (timer.alarmOn ? "" : " off"), on: !!timer.alarmOn, d: "hh:mm; enter: on or off", vals: ["off"], accept: "hh:mm, off", act: () => shell("widgets", "alarmToggle"),
           set: s => { if (s === "off") { if (timer.alarmOn) shell("widgets", "alarmToggle"); return "" }
             if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(s)) return "expected hh:mm"; shell("widgets", "alarmSet", s); return "" } },
         { n: "DASHBOARD", v: "open", d: "calendar and weather", act: () => { close(); host.dashboardOpen = true } }],
       go: () => { shell("widgets", "timerStart", "25"); return "timer started, 25 min" } },
     { id: "tray", group: "post", path: "session/tray", info: "programs in the background",
       value: String(SystemTray.items.values.length),
-      opts: () => SystemTray.items.values.map((it, i) => ({ n: i ? "" : "ITEMS", v: String(it.title || it.id), d: "enter: open  (menu: in the bar)", act: () => { close(); it.activate() } })),
+      opts: () => trayRows(),
       go: () => SystemTray.items.values.length + " programs" },
     { id: "power", group: "post", path: "session/power", info: "battery, sleep and the way out",
       value: hasBat ? pct(battery.percentage) : "ac", bad: hasBat && battery.percentage < 0.15,
       opts: () => [info("BATTERY", hasBat ? gauge(battery.percentage) : "none", !hasBat ? "on mains" : battery.state === UPowerDeviceState.Charging ? "charging" : Math.abs(battery.changeRate).toFixed(1) + " W"),
+      ].concat(hasBat ? [info(battery.state === UPowerDeviceState.Charging ? "FULL IN" : "LEFT", span(battery.state === UPowerDeviceState.Charging ? battery.timeToFull : battery.timeToEmpty), battery.energy.toFixed(1) + " of " + battery.energyCapacity.toFixed(1) + " Wh")] : [], [
         st.profile ? { n: "POLICY", v: st.profile, d: "enter: next power profile", act: () => st.cycleProfile() } : info("POLICY", tlp.mode || "-", tlp.limit ? "tlp, charge limit " + tlp.limit + "%" : "tlp"),
         flag("AWAKE", st.caffeine, "never sleep", () => st.toggleCaffeine()),
         { n: "LOCK", v: "run", d: "lock the screen", act: () => { close(); run(["omarchy-system-lock"]) } },
-        { n: "POWERMENU", v: "open", d: "shut down, reboot, log out", act: () => { close(); host.powerOpen = true } }],
+        { n: "POWERMENU", v: "open", d: "shut down, reboot, log out", act: () => { close(); host.powerOpen = true } }]),
       go: () => { close(); host.powerOpen = true; return "" } }
   ]
+  readonly property var keyNames: keylight[1] === 2 ? ["off", "low", "high"] : Array.from({ length: keylight[1] + 1 }, (x, i) => i ? String(i) : "off")
+  function span(sec) { return sec > 0 ? Math.floor(sec / 3600) + ":" + String(Math.floor(sec / 60) % 60).padStart(2, "0") : "-" }
+  function later(cmd) { run(["sh", "-c", "sleep 0.4; exec " + cmd]) }   // только свои команды, без ввода
+  readonly property var runs: ({ wifi: "scan for networks", bt: "scan for devices", vpn: "check the exit again", audio: "mute or unmute the output", display: "night light on or off",
+    hex: "next profile", alerts: "show the recent ones on screen", clock: "timer for 25 minutes", tray: "count the programs", power: "power menu" })
   function step(d) { run(["/usr/bin/python3", "-I", home + "/.config/omarchy/plugins/kamradsmeshnyavy.customizer/scripts/rice-profile.py", d > 0 ? "next" : "prev"]); again.restart() }
   Timer { id: again; interval: 1800; onTriggered: if (!profileProbe.running) profileProbe.running = true }
 
   property int sel: 0
   property int row: 0
   readonly property var cur: mods[Math.max(0, Math.min(mods.length - 1, sel))]
-  readonly property var rows: st && md && !cur.sec ? cur.opts() : []
+  readonly property var rows: !st || !md ? [] : helping ? helpRows(topic) : cur.sec ? [] : cur.opts()
+  // список сменился под курсором (меню трея догрузилось, уведомление свернулось) — курсор на живой строке
+  onRowsChanged: Qt.callLater(settle)
+  function settle() {
+    if (helping || !rows.length || (rows[row] && !rows[row].dead)) return
+    for (var d = 1; d < rows.length; d++) {
+      if (rows[row + d] && !rows[row + d].dead) { row += d; return }
+      if (rows[row - d] && !rows[row - d].dead) { row -= d; return }
+    }
+  }
   onOpenChanged: {
-    if (open) { line = ""; row = 0; log = []; probe(); if (!profileProbe.running) profileProbe.running = true; timerFile.reload() }
+    helping = false; dropStack(); trayItem = null; opened = -1; armed = false
+    if (open) { line = ""; row = 0; log = []; probe(); keyProbe.running = true; lanProbe.running = true; msgProc.running = true; if (!profileProbe.running) profileProbe.running = true; timerFile.reload() }
     else { page = ""; line = "" }
   }
-  onSelChanged: row = 0
-  function use(i) { sel = i; row = 0; page = mods[i].id; if (rows.length && rows[0].dead) row = Math.max(0, rows.findIndex(r => !r.dead)) }
+  onSelChanged: { row = 0; helping = false; dropStack(); trayItem = null; opened = -1 }
+  function use(i) { helping = false; sel = i; row = 0; page = mods[i].id; if (rows.length && rows[0].dead) row = Math.max(0, rows.findIndex(r => !r.dead)) }
   function section(name) {
     var i = mods.findIndex(x => x.id === (({ bluetooth: "bt", calendar: "clock", notifications: "alerts" })[name] || name))
     if (i >= 0) use(i)
   }
   function moveRow(d) { for (var i = row + d; i >= 0 && i < rows.length; i += d) if (!rows[i].dead) { row = i; return } }
   function act(r) { if (r && r.act) r.act() }
+  // шаг назад внутри раздела: справка → меню программы → раскрытое уведомление
+  function inner() {
+    if (helping) { helping = false; row = 0; return true }
+    if (page === "tray" && trayItem) {
+      if (stack.length) { var l = stack.slice(), last = l.pop(); stack = l; last.opener.destroy() } else trayItem = null
+      row = 0
+      return true
+    }
+    if (page === "alerts" && opened >= 0) { opened = -1; return true }
+    return false
+  }
+
+  // ── справка ──
+  property bool helping: false
+  property string topic: ""        // "" — всё о текущем разделе, иначе модуль, настройка или команда
+  readonly property var verbHelp: [
+    ["use", "use <module>", "open a module: use wifi"],
+    ["set", "set <option> <value>", "from anywhere: set volume 40"],
+    ["run", "run", "main action of the open module"],
+    ["open", "open <program>", "a program from the tray"],
+    ["menu", "menu <program>", "its tray menu, right here"],
+    ["search", "search <word>", "find a module"],
+    ["show", "show modules", "list the modules"],
+    ["back", "back", "to the list of modules"],
+    ["man", "man <word>", "help on a module, option, command"],
+    ["exit", "exit", "close the console"]]
+  function accepts(o) { return o.accept || (o.vals && o.vals.length && o.vals.length < 9 ? o.vals.join(", ") : o.vals && o.vals.length ? "a name, tab completes" : "0-100, +5, -5") }
+  function optHelp(o) { return { n: o.n, v: String(o.d || "").replace(/^enter: /, "") + (o.set ? "  (" + accepts(o) + ")" : "") } }
+  function helpRows(t) {
+    var head = x => ({ head: true, dead: true, n: "", wide: true, v: x, d: "" }), line = (a, b, wide) => ({ dead: true, help: wide ? 22 : 13, n: a, v: b, d: "" })
+    var modHelp = x => [head(x.path + " - " + x.info)].concat(x.opts().filter(o => o.n && !o.head).map(o => { var h = optHelp(o); return line(h.n, h.v) }), [line("run", runs[x.id])])
+    var out = []
+    if (t !== "") {
+      var v = verbHelp.find(x => x[0] === t), o = findOpt(t), i = findMod(t)
+      if (v) return [head(v[1]), line("", v[2])].concat(v[0] === "set" ? [head("options")].concat(allOpts().map(x => line(x.o.n, accepts(x.o) + "  now " + x.o.v))) : v[0] === "use" ? [head("modules")].concat(mods.map(x => line(x.path.split("/").pop(), x.info))) : [])
+      if (o) return [head(o.o.n + " - " + o.mod.path), line("", o.o.d), line("now", String(o.o.v)), line("accepts", accepts(o.o)), line("example", "set " + o.o.n.toLowerCase() + " " + ((o.o.vals || [])[0] || "40"))]
+      if (i >= 0) return modHelp(mods[i])
+    }
+    if (page !== "") out = modHelp(cur)
+    if (page === "tray") out = out.concat([line("enter", "open the program or press the menu item"), line("l", "menu of the program, h goes back")])
+    if (page === "alerts") out = out.concat([line("enter", "read the whole message"), line("l", "go to the window of the program")])
+    return out.concat([head("keys"), line("j k", "move, also arrows and tab"), line("enter", "open a module, change an option"), line("h l", "change a value; h goes back"), line("esc", "back, then close"),
+      line("/", "search"), line("?", "this page"), line("letters", "start a command, except h j k l"), line("tab", "complete it"), line("up", "previous commands"),
+      head("commands, can be shortened")], verbHelp.map(x => line(x[1], x[2], true)))
+  }
 
   // ── консоль ──
   property string line: ""
@@ -204,7 +385,7 @@ MenuBase {
   property int back_: 0
   property var log: []             // [[значок, текст]] — последние строки ответа
   function say(mark, s) { log = log.concat([[mark, s]]).slice(-3) }
-  readonly property var verbs: ["use", "set", "run", "back", "show", "search", "help", "exit"]
+  readonly property var verbs: ["use", "set", "run", "open", "menu", "back", "show", "search", "man", "exit"]
   function full(x) { return x.group + "/" + x.path }
   function lat(s) {                // забытая русская раскладка
     var ru = "йцукенгшщзхъфывапролджэячсмитьбюё", en = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`"
@@ -227,6 +408,8 @@ MenuBase {
     var p = /^(\S+)\s+(.*)$/.exec(s), begins = (list, q, head) => list.filter(x => x.toLowerCase().indexOf(q.toLowerCase()) === 0).map(x => head + x)
     if (!p) return begins(verbs, s, "")
     if (p[1] === "use" || p[1] === "search") return begins(mods.map(x => x.path), p[2], "use ").concat(begins(mods.map(x => full(x)), p[2], "use "))
+    if (p[1] === "open" || p[1] === "menu") return begins(SystemTray.items.values.map(trayName), p[2], p[1] + " ")
+    if (p[1] === "man") return begins(mods.map(x => x.path.split("/").pop()).concat(allOpts().map(x => x.o.n.toLowerCase()), verbs), p[2], "man ")
     if (p[1] === "show") return begins(["options", "modules"], p[2], "show ")
     if (p[1] !== "set") return []
     var q = /^(\S+)\s+(.*)$/.exec(p[2])
@@ -240,7 +423,7 @@ MenuBase {
     if (!s) return
     hist = hist.filter(x => x !== s).concat([s]).slice(-50)
     var p = /^(\S+)\s*(.*)$/.exec(s), verb = lat(p[1]).toLowerCase(), arg = p[2].trim()
-    verb = ({ "?": "help", quit: "exit", exploit: "run", options: "show", info: "show" })[verb] || verbs.find(v => v === verb) || verbs.find(v => v.indexOf(verb) === 0) || ""
+    verb = ({ "?": "man", help: "man", quit: "exit", exploit: "run", options: "show", info: "show" })[verb] || verbs.find(v => v === verb) || verbs.find(v => v.indexOf(verb) === 0) || ""
     if (verb === "use") {
       var i = arg ? findMod(findMod(arg) >= 0 ? arg : lat(arg)) : -1
       if (i < 0) { say("-", arg ? "no module: " + arg : "use what? show modules"); return }
@@ -253,14 +436,22 @@ MenuBase {
       if (e && lat(q[2]) !== q[2]) { var e2 = hit.o.set(lat(q[2])); if (!e2) { q[2] = lat(q[2]); e = "" } }
       say(e ? "-" : "+", e ? hit.o.n + ": " + e : hit.o.n + " => " + q[2])
     } else if (verb === "run") { var r = cur.go(); if (r) say("*", r) }
-    else if (verb === "back") page = ""
+    else if (verb === "back") { if (!inner()) page = "" }
     else if (verb === "exit") close()
     else if (verb === "show") { if (/^m/.test(arg)) say("*", mods.map(x => x.path).join("  ")); else if (page === "") use(sel) }
     else if (verb === "search") {
       var f = mods.filter(x => (full(x) + " " + x.info).toLowerCase().indexOf(arg.toLowerCase()) !== -1)
       if (f.length) sel = mods.indexOf(f[0])
       say(f.length ? "+" : "-", f.length ? f.map(x => x.path).join("  ") : "nothing about " + arg)
-    } else if (verb === "help") { say("*", "use <module>   set <option> <value>   run   back   search <word>   exit"); say("*", "names can be shortened, tab completes, up brings back history") }
+    } else if (verb === "open" || verb === "menu") {
+      var it = arg ? findTray(arg) || findTray(lat(arg)) : null
+      if (!it) say("-", arg ? "not in the tray: " + arg : verb + " what? programs: " + SystemTray.items.values.map(trayName).join(", "))
+      else if (verb === "open") startTray(it); else openTray(it)
+    } else if (verb === "man") {
+      var a = lat(arg).toLowerCase()
+      if (a !== "" && !verbHelp.some(x => x[0] === a) && !findOpt(a) && findMod(a) < 0) { say("-", "no help about " + arg); return }
+      topic = a; row = 0; helping = true
+    }
     else say("-", "unknown command: " + p[1])
   }
 
@@ -271,7 +462,7 @@ MenuBase {
       else if (k === Qt.Key_Escape || (ctrl && (k === Qt.Key_U || k === Qt.Key_C))) { line = ""; back_ = 0 }
       else if (k === Qt.Key_Backspace) line = ctrl ? line.replace(/\S*\s*$/, "") : line.slice(0, -1)
       else if (ctrl && k === Qt.Key_W) line = line.replace(/\S*\s*$/, "")
-      else if (k === Qt.Key_Tab || (k === Qt.Key_Right && ghost !== "")) { var c = complete(line)[0]; if (c) line = c + (verbs.indexOf(c) !== -1 && /^(use|set|search|show)$/.test(c) || /^set \S+$/.test(c) ? " " : "") }
+      else if (k === Qt.Key_Tab || (k === Qt.Key_Right && ghost !== "")) { var c = complete(line)[0]; if (c) line = c + (verbs.indexOf(c) !== -1 && /^(use|set|search|show|open|menu|man)$/.test(c) || /^set \S+$/.test(c) ? " " : "") }
       else if (k === Qt.Key_Up) recall(1)
       else if (k === Qt.Key_Down) recall(-1)
       else if (e.text && e.text >= " " && !ctrl) line += e.text
@@ -279,10 +470,17 @@ MenuBase {
     }
     // строка пуста: движение — как в других меню, остальные буквы начинают команду
     if (e.text && e.text > " " && !ctrl && !(e.modifiers & (Qt.AltModifier | Qt.MetaModifier)) && [Qt.Key_H, Qt.Key_J, Qt.Key_K, Qt.Key_L].indexOf(k) === -1 && !enter && k !== Qt.Key_Escape && k !== Qt.Key_Backspace && k !== Qt.Key_Delete) {
-      if (e.text === "?") exec("help"); else line = e.text === "/" ? "search " : e.text === ":" ? "" : e.text
+      if (e.text === "?") { if (helping) inner(); else { topic = ""; row = 0; helping = true } } else line = e.text === "/" ? "search " : e.text === ":" ? "" : e.text
       return true
     }
     var down = k === Qt.Key_J || k === Qt.Key_Down, up = k === Qt.Key_K || k === Qt.Key_Up, right = k === Qt.Key_L || k === Qt.Key_Right, left = k === Qt.Key_H || k === Qt.Key_Left
+    if (helping) {
+      if (down) list.roll(1); else if (up) list.roll(-1)
+      else if (k === Qt.Key_PageDown || k === Qt.Key_Space) list.roll(8); else if (k === Qt.Key_PageUp) list.roll(-8)
+      else inner()
+      return true
+    }
+    if ((k === Qt.Key_Escape || k === Qt.Key_Backspace) && inner()) return true
     if (page === "") {
       if (k === Qt.Key_Escape) return false
       if (down || k === Qt.Key_Tab) sel = (sel + 1) % mods.length
@@ -294,8 +492,8 @@ MenuBase {
     if (down || k === Qt.Key_Tab) { moveRow(1); return true }
     if (up || k === Qt.Key_Backtab) { moveRow(-1); return true }
     var r = rows[row]
-    if (left && !(r && r.adj)) { page = ""; return true }
-    if (left || right) { if (r && r.adj) r.adj(left ? -1 : 1); else if (right) act(r); return true }
+    if (left && !(r && r.adj)) { if (!inner()) page = ""; return true }
+    if (left || right) { if (r && r.adj) r.adj(left ? -1 : 1); else if (r && r.more) r.more(); else if (right) act(r); return true }
     if (enter || k === Qt.Key_Space) { act(r); return true }
     return false
   }
@@ -371,12 +569,12 @@ MenuBase {
       x: tree.x + tree.width + m.cw * 2.5; y: tree.y
       width: parent.width - x - m.cw * 2; height: foot.y - y - 8
       clip: true
-      Parts.HxDecode { visible: !m.calm; pal: m.look; key: m.sel; shown: m.open; height: m.rh; value: "Module options (" + m.full(m.cur) + "):"; color: pal.bright }
+      Parts.HxDecode { visible: !m.calm; pal: m.look; key: m.sel; shown: m.open; height: m.rh; value: m.helping ? "Help" + (m.topic ? " (" + m.topic + ")" : "") + ":" : "Module options (" + m.full(m.cur) + "):"; color: pal.bright }
       readonly property int off: m.calm ? 0 : m.rh * 2 + 8
-      T { visible: !m.calm; y: m.rh; width: parent.width; text: m.cur.info; color: pal.dim }
+      T { visible: !m.calm; y: m.rh; width: parent.width; text: m.helping ? "esc or ? closes it, j / k scroll" : m.cur.info; color: pal.dim }
       SectionBody {
         id: sbody
-        visible: !!m.cur.sec
+        visible: !!m.cur.sec && !m.helping
         y: pane.off; width: parent.width; height: parent.height - y
         md: m.md; page: m.open && m.cur.sec ? m.cur.sec : ""
         ink: pal.fg; dim: pal.dim; line: pal.line; hoverFill: pal.panel; litFill: pal.accent; litInk: pal.bg; field: pal.panel
@@ -384,41 +582,62 @@ MenuBase {
         textOn: "[x] "; textOff: "[ ] "; bar: "pipes"
       }
       Column {
-        visible: !m.cur.sec
+        visible: !m.cur.sec || m.helping
         y: pane.off; width: parent.width
         Row {
-          visible: !m.calm
+          id: names
+          visible: !m.calm && !m.helping && m.cur.id !== "tray"
           T { width: m.cw * 13; text: " Name"; color: pal.accent2 }
           T { width: m.cw * 27; text: "Current setting"; color: pal.accent2 }
           T { text: "Description"; color: pal.accent2 }
         }
         Row {
-          visible: !m.calm
+          visible: names.visible
           T { width: m.cw * 13; height: m.rh - 6; text: " ----"; color: pal.line }
           T { width: m.cw * 27; height: m.rh - 6; text: "---------------"; color: pal.line }
           T { height: m.rh - 6; text: "-----------"; color: pal.line }
         }
-        Repeater {
+        ListView {
+          id: list
+          width: parent.width; height: Math.max(m.rh, Math.floor((pane.height - pane.off - (names.visible ? m.rh * 2 - 6 : 0)) / m.rh) * m.rh)
+          clip: true; interactive: false
+          function roll(n) { contentY = Math.max(0, Math.min(Math.max(0, contentHeight - height), contentY + n * m.rh)) }
+          // первая живая строка — вместе с заголовком над ней
+          function show() { if (m.helping || m.row <= 1) contentY = 0; else positionViewAtIndex(m.row, ListView.Contain) }
+          Connections { target: m; function onRowChanged() { Qt.callLater(list.show) } function onHelpingChanged() { Qt.callLater(list.show) } function onTrayItemChanged() { Qt.callLater(list.show) } }
           model: m.rows.length
-          Rectangle {
+          delegate: Rectangle {
             id: opt
             required property int index
             readonly property var r: m.rows[index] || ({ n: "", v: "", d: "" })
             readonly property bool lit: m.page !== "" && index === m.row && !r.dead
-            width: pane.width; height: m.rh
+            // у команд в справке первый столбец шире
+            readonly property int note: Math.round(m.cw * (m.calm ? 31 : 40))
+            readonly property int col: Math.round(m.cw * (r.help || 13))
+            width: list.width; height: m.rh
             color: lit ? pal.accent : oh.hovered && !r.dead ? pal.panel : "transparent"
-            T { width: m.cw * 13; text: " " + opt.r.n; color: opt.lit ? pal.bg : pal.fg }
-            T { x: m.cw * 13; width: m.cw * 26; text: opt.r.v; color: opt.lit ? pal.bg : opt.r.on ? pal.okay : opt.r.dead ? pal.dim : pal.bright }
-            T { x: m.cw * 40; width: parent.width - x; text: opt.r.d; color: opt.lit ? pal.bg : pal.dim }
+            T { visible: !opt.r.wide; width: opt.col; text: " " + opt.r.n; color: opt.lit ? pal.bg : opt.r.help ? pal.accent : pal.fg }
+            T {
+              x: opt.r.wide ? m.cw : opt.col; width: opt.r.wide ? parent.width - m.cw * 2 - (tag.text ? tag.implicitWidth + m.cw * 2 : 0) : opt.r.help ? parent.width - x : opt.note - m.cw * 14
+              text: opt.r.v
+              color: opt.lit ? pal.bg : opt.r.head ? pal.accent2 : opt.r.hot ? pal.alert : opt.r.on ? pal.okay : opt.r.help ? pal.fg : opt.r.dead ? pal.dim : opt.r.wide ? pal.fg : pal.bright
+            }
+            T { id: tag; visible: !!opt.r.wide; anchors { right: parent.right; rightMargin: m.cw } text: opt.r.wide ? opt.r.d : ""; color: opt.lit ? pal.bg : pal.dim }
+            T { visible: !opt.r.wide; x: opt.note; width: parent.width - x; text: opt.r.d; color: opt.lit ? pal.bg : pal.dim }
             HoverHandler { id: oh; enabled: !opt.r.dead; cursorShape: Qt.PointingHandCursor }
             MouseArea {
-              anchors.fill: parent; enabled: !opt.r.dead
-              onClicked: { m.page = m.cur.id; m.row = opt.index; m.act(opt.r) }
-              onWheel: w => { if (opt.r.adj) opt.r.adj(w.angleDelta.y > 0 ? 1 : -1) }
+              anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton
+              onClicked: e => {
+                if (opt.r.head && m.trayItem) { m.inner(); return }
+                if (opt.r.dead) return
+                m.page = m.cur.id; m.row = opt.index
+                if (e.button === Qt.RightButton && opt.r.more) opt.r.more(); else m.act(opt.r)
+              }
+              onWheel: w => { if (opt.r.adj) opt.r.adj(w.angleDelta.y > 0 ? 1 : -1); else list.roll(w.angleDelta.y > 0 ? -2 : 2) }
             }
           }
         }
-        T { visible: m.rows.length === 0; text: " empty"; color: pal.dim }
+        T { visible: m.rows.length === 0; y: 0; text: " empty"; color: pal.dim }
       }
     }
 
