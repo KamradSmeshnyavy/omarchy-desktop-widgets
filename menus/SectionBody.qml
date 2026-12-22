@@ -17,7 +17,6 @@ Flickable {
   property color ink: "white"
   property color dim: Qt.rgba(ink.r, ink.g, ink.b, 0.6)
   property color litFill: "white"
-  property color barFill: litFill   // заполнение ползунков
   property color litInk: "black"
   property color hoverFill: Qt.rgba(ink.r, ink.g, ink.b, 0.08)
   property color line: Qt.rgba(ink.r, ink.g, ink.b, 0.25)
@@ -164,7 +163,7 @@ Flickable {
     Rectangle {
       visible: sb.bar === "fill"
       y: 22; width: parent.width; height: sb.rowH - 14; radius: sb.radius; color: sb.field; border.width: Math.max(1, sb.rowBorder); border.color: sb.line
-      Rectangle { x: 3; y: 3; height: parent.height - 6; radius: Math.max(0, sb.radius - 3); width: Math.max(0, (parent.width - 6) * Math.min(1, sl.value)); color: sb.barFill }
+      Rectangle { x: 3; y: 3; height: parent.height - 6; radius: Math.max(0, sb.radius - 3); width: Math.max(0, (parent.width - 6) * Math.min(1, sl.value)); color: sb.litFill }
     }
     Text {
       visible: sb.bar === "blocks"
@@ -172,7 +171,7 @@ Flickable {
       readonly property int n: 32
       readonly property int lit: Math.round(Math.min(1, sl.value) * n)
       text: "[" + "█".repeat(lit) + "▒".repeat(n - lit) + "]"
-      color: sb.barFill; font.family: sb.font; font.pixelSize: sb.size
+      color: sb.litFill; font.family: sb.font; font.pixelSize: sb.size
     }
     Text {
       visible: sb.bar === "pipes"
@@ -180,7 +179,7 @@ Flickable {
       readonly property int n: 40
       readonly property int lit: Math.round(Math.min(1, sl.value) * n)
       text: "[" + "|".repeat(lit) + ".".repeat(n - lit) + "]"
-      color: sb.barFill; font.family: sb.font; font.pixelSize: sb.size
+      color: sb.litFill; font.family: sb.font; font.pixelSize: sb.size
     }
     MouseArea { y: 22; width: parent.width; height: sb.rowH - 14; property bool kbdNav: false
       onPressed: function(e) { sl.moved(Math.max(0, Math.min(1, e.x / width))) }

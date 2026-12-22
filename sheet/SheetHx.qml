@@ -18,18 +18,13 @@ SkinWindow {
   closeMs: 110
 
   W.HxPal { id: pal }
-  // спокойный профиль (look.variant "minimal"): тот же список и клавиши, но без рамок ncurses — переключатели, шкалы, крупные строки
+  // HEX Minimal: тот же menuconfig одной рамкой — без шапки, пояснений, тени и кнопок; шкала видна только у строки под курсором
   readonly property bool calm: pal.look.variant === "minimal"
-  readonly property color soft: pal.mix(pal.dim, pal.fg, 0.35)
-  readonly property color litFill: calm ? pal.alpha(pal.line, 0.8) : pal.accent
-  readonly property color litInk: calm ? pal.bright : pal.bg
-  readonly property int fs: calm ? 13 : pal.size
-  readonly property int rh: calm ? 32 : pal.size + 7
-  readonly property var look: pal
-  TextMetrics { id: ch; font.family: pal.font; font.pixelSize: w.fs; text: "0000000000" }
+  readonly property int rh: pal.size + 7
+  TextMetrics { id: ch; font.family: pal.font; font.pixelSize: pal.size; text: "0000000000" }
   readonly property real cw: ch.advanceWidth / 10
   component T: Text {
-    font.family: pal.font; font.pixelSize: w.fs
+    font.family: pal.font; font.pixelSize: pal.size
     color: pal.fg
     textFormat: Text.PlainText
     height: w.rh; verticalAlignment: Text.AlignVCenter
@@ -130,10 +125,10 @@ SkinWindow {
     if (id === "main") {
       var line = s => ({ k: "menu", t: names[s] || s, id: s, val: hintOf(s) })
       if (!calm) return sub.map(line)
-      var look = ["rice", "hex", "palette", "colors", "fonts", "bar", "look", "profiles"], win_ = ["windows", "effects", "animations", "screen", "input"]
+      var look = ["rice", "hex", "palette", "colors", "fonts", "bar", "look", "profiles"], wins = ["windows", "effects", "animations", "screen", "input"]
       var part = (t, ids) => ids.length ? [{ k: "sep", t: t }].concat(ids.map(line)) : []
-      return part("Look", look.filter(x => sub.indexOf(x) !== -1)).concat(part("Windows", win_.filter(x => sub.indexOf(x) !== -1)),
-        part("System", sub.filter(x => look.indexOf(x) === -1 && win_.indexOf(x) === -1)))
+      return part("Look", look.filter(x => sub.indexOf(x) !== -1)).concat(part("Windows", wins.filter(x => sub.indexOf(x) !== -1)),
+        part("System", sub.filter(x => look.indexOf(x) === -1 && wins.indexOf(x) === -1)))
     }
     if (id === "rice") return [
       { k: "pick", t: "Rice", opts: SheetCore.riceOptions, cur: SheetCore.riceNow, go: v => { SheetCore.chooseRice(v); say("applying the rice, this takes a while") } },
@@ -263,11 +258,6 @@ SkinWindow {
   function helpText(r) {
     var c = r.def, a = c && about[c.key], out = []
     out.push(c && own[c.key] || a && a.t || r.text || (r.k === "menu" ? "A menu with more options." : r.k === "pick" ? "Choose one of " + r.opts.length + " values." : r.k === "radio" ? "Enter applies it." : "No help available for this option."))
-    if (calm) {
-      if (r.k === "num") out.push("From " + c.min + " to " + c.max + (c.unit ? " " + c.unit.trim() : ""))
-      if (a && a.d !== undefined) out.push("Default of Hyprland: " + a.d)
-      return out.join("\n")
-    }
     out.push("", "Symbol: " + symbol(r) + (r.k === "toggle" ? " [=" + (r.on ? "y" : "n") + "]" : r.k === "num" ? " [=" + num(c, r.v) + "]" : r.k === "pick" ? " [=" + pickLabel(r) + "]" : ""))
     out.push("Type  : " + ({ toggle: "bool", num: "number", pick: "choice", menu: "menu", radio: "choice", color: "color" }[r.k] || "action"))
     if (r.k === "num") out.push("Range : [" + c.min + " " + c.max + "]")
@@ -466,38 +456,28 @@ SkinWindow {
   // ── окно ──────────────────────────────────────────────────────────────
   component Frame: Rectangle {
     color: pal.panel
-    radius: w.calm ? 10 : 0
-    border { width: 1; color: w.calm ? pal.line : pal.dim }
+    border { width: 1; color: pal.dim }
   }
   component Btn: Rectangle {
     id: bt
     property string label: ""
     property bool on: false
     signal hit()
-    width: tx.implicitWidth + (w.calm ? 28 : 2); height: w.rh; radius: w.calm ? 6 : 0
-    color: on ? w.litFill : "transparent"
-    T { id: tx; anchors.centerIn: parent; text: w.calm ? bt.label : "<" + bt.label + ">"; color: bt.on ? w.litInk : pal.fg; font.bold: bt.on && !w.calm }
+    width: tx.implicitWidth + 2; height: w.rh
+    color: on ? pal.accent : "transparent"
+    T { id: tx; anchors.centerIn: parent; text: "<" + bt.label + ">"; color: bt.on ? pal.bg : pal.fg; font.bold: bt.on }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: bt.hit() }
   }
 
   Rectangle {
     id: win
-    width: Math.min(w.width - 60, w.calm ? (w.menu === "palette" ? 860 : 640) : Math.round(w.cw * 112)); height: Math.min(w.height - 90, w.calm ? 600 : w.rh * 34)
-    radius: w.calm ? 10 : 0
-    Behavior on width { enabled: w.calm && w.k === 1; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    width: Math.min(w.width - 60, Math.round(w.cw * (!w.calm || w.menu === "palette" ? 112 : 84))); height: Math.min(w.height - 90, w.rh * (w.calm ? 27 : 34))
     anchors.centerIn: parent
     color: pal.alpha(pal.bg, 0.97)
-    border { width: 1; color: w.calm ? pal.line : pal.accent }
+    border { width: 1; color: pal.accent }
     opacity: w.k
     MouseArea { anchors.fill: parent; onWheel: g => { if (!w.dlg) w.move(g.angleDelta.y < 0 ? 1 : -1); else if (w.dlg.k === "pick") w.dAt = Math.max(0, Math.min(w.dlg.opts.length - 1, w.dAt + (g.angleDelta.y < 0 ? 1 : -1))) } }
 
-    // заголовок спокойного вида: где мы, клик — назад
-    T {
-      visible: w.calm
-      x: 26; y: 16; font.pixelSize: 17; font.weight: Font.DemiBold; color: pal.bright
-      text: (w.trail.length ? "‹  " : "") + (w.menu === "main" ? "Settings" : w.names[w.menu] || w.menu)
-      MouseArea { anchors.fill: parent; enabled: w.trail.length > 0; cursorShape: Qt.PointingHandCursor; onClicked: w.leave() }
-    }
     T { visible: !w.calm; x: w.cw * 2; y: 7; text: ".config"; color: pal.accent }
     T { visible: !w.calm; x: w.cw * 10; y: 7; text: "- HEX/" + (SheetCore.theme || "linux") + " Configuration"; color: pal.dim }
     T {
@@ -513,14 +493,13 @@ SkinWindow {
     Rectangle { visible: !w.calm; x: box.x + 8; y: box.y + 8; width: box.width; height: box.height; color: Qt.rgba(0, 0, 0, 0.45) }
     Frame {
       id: box
-      x: w.calm ? 0 : w.cw * 3; y: w.calm ? 56 : 7 + w.rh * 2
-      width: parent.width - (w.calm ? 0 : w.cw * 6 + 8); height: parent.height - y - (w.calm ? 42 : w.rh * 1.5 + 12)
+      x: w.calm ? 0 : w.cw * 3; y: w.calm ? 0 : 7 + w.rh * 2
+      width: parent.width - x * 2 - (w.calm ? 0 : 8); height: parent.height - y - (w.calm ? 0 : w.rh * 1.5 + 12)
       color: w.calm ? "transparent" : pal.panel
       border.width: w.calm ? 0 : 1
       Rectangle {
-        visible: !w.calm
         anchors.horizontalCenter: parent.horizontalCenter
-        y: -w.rh / 2; width: ttl.width + w.cw * 2; height: w.rh; color: pal.panel
+        y: -w.rh / 2; width: ttl.width + w.cw * 2; height: w.rh; color: w.calm ? pal.bg : pal.panel
         W.HxDecode {
           id: ttl
           anchors.centerIn: parent
@@ -541,20 +520,20 @@ SkinWindow {
 
       Rectangle {
         id: well
-        x: w.calm ? 14 : w.cw * 2; y: w.calm ? 0 : w.rh * 3
-        width: (w.menu === "palette" ? parent.width * (w.calm ? 0.56 : 0.52) : parent.width) - (w.calm ? 28 : w.cw * 4); height: parent.height - y - (w.calm ? 0 : w.rh * 2)
+        x: w.calm ? w.cw : w.cw * 2; y: w.calm ? w.rh * 0.6 : w.rh * 3
+        width: (w.menu === "palette" ? parent.width * 0.52 : parent.width) - x * 2; height: parent.height - y - w.rh * (w.calm ? 1.6 : 2)
         color: w.calm ? "transparent" : pal.bg
         border { width: w.calm ? 0 : 1; color: pal.line }
         // поиск
         Item {
           visible: w.menu === "search"
-          x: w.calm ? 12 : w.cw; y: w.calm ? 0 : 5; width: parent.width - x * 2; height: w.rh
+          x: w.cw; y: 5; width: parent.width - w.cw * 2; height: w.rh
           T { text: "/"; color: pal.accent; font.bold: true }
           TextInput {
             id: find
             x: w.cw * 1.5; width: parent.width - x; height: w.rh
             verticalAlignment: TextInput.AlignVCenter
-            color: pal.bright; font.family: pal.font; font.pixelSize: w.fs
+            color: pal.bright; font.family: pal.font; font.pixelSize: pal.size
             selectionColor: pal.accent; selectedTextColor: pal.bg
             cursorDelegate: Rectangle { width: w.cw; color: pal.accent; visible: find.activeFocus }
             onTextEdited: { w.query = text; w.at = 0 }
@@ -582,19 +561,13 @@ SkinWindow {
             readonly property bool on: index === w.at && w.stands(index)
             readonly property color ink: on ? pal.bg : r.off ? pal.dim : r.k === "radio" && r.on ? pal.okay : pal.fg
             width: list.width; height: w.rh
-            color: on ? (w.calm ? w.litFill : w.dlg ? pal.dim : pal.accent) : "transparent"
-            radius: w.calm ? 6 : 0
+            color: on ? (w.dlg ? pal.dim : pal.accent) : "transparent"
             MouseArea { anchors.fill: parent; enabled: w.stands(line.index); cursorShape: Qt.PointingHandCursor; onClicked: { var again = line.on; w.at = line.index; if (again || line.r.k !== "num") w.choose(w.cur) } }
-            Loader { active: w.calm; anchors.fill: parent; sourceComponent: SheetHxRow { w: line.sheet; r: line.r; on: line.on; pal: line.sheet.look; onPull: v => { w.at = line.index; StoreShared.set(r.def.key, w.snap(r.def, r.def.min + (r.def.max - r.def.min) * v)) } } }
-            readonly property var sheet: w
-            Item {
-            visible: !w.calm
-            anchors.fill: parent
             T {
               visible: line.r.k === "sep" || line.r.k === "info"
               x: w.cw * 2
-              text: line.r.k === "sep" ? "*** " + line.r.t + " ***" : line.r.t
-              color: pal.dim
+              text: line.r.k === "sep" && !w.calm ? "*** " + line.r.t + " ***" : line.r.t
+              color: w.calm && line.r.k === "sep" ? pal.accent2 : pal.dim
             }
             T {
               x: w.cw; width: w.cw * w.preW; horizontalAlignment: Text.AlignRight
@@ -623,7 +596,7 @@ SkinWindow {
               T { visible: !!line.r.where; text: line.r.where || ""; color: line.on ? pal.bg : pal.dim }
               Repeater { model: line.r.where ? [] : line.r.sw || []; Rectangle { required property var modelData; width: Math.round(w.cw * 3); height: w.rh - 4; y: 2; color: modelData; border { width: 1; color: pal.line } } }
               T {
-                visible: line.r.k === "num" && !line.r.where
+                visible: line.r.k === "num" && !line.r.where && (!w.calm || line.on)
                 readonly property int cells: 20
                 readonly property int fill: line.r.k === "num" ? Math.round((line.r.v - line.r.def.min) / (line.r.def.max - line.r.def.min) * cells) : 0
                 text: "[" + "#".repeat(Math.max(0, Math.min(cells, fill))) + "-".repeat(cells - Math.max(0, Math.min(cells, fill))) + "]"
@@ -638,16 +611,10 @@ SkinWindow {
                 }
               }
             }
-            }
           }
         }
-        Rectangle {
-          visible: w.calm && list.contentHeight > list.height + 1
-          x: parent.width + 5; width: 3; radius: 1.5; color: pal.line
-          y: list.y + list.contentY / list.contentHeight * list.height; height: list.height * list.height / Math.max(1, list.contentHeight)
-        }
-        T { visible: !w.calm && list.contentY > 1; x: w.cw * 2; y: -w.rh / 2; text: "^(-)"; color: pal.okay; Rectangle { z: -1; anchors.fill: parent; color: pal.panel } }
-        T { visible: !w.calm && list.contentY + list.height < list.contentHeight - 1; x: w.cw * 2; y: parent.height - w.rh * 0.35; text: "v(+)"; color: pal.okay; Rectangle { z: -1; anchors.fill: parent; color: pal.panel } }
+        T { visible: list.contentY > 1; x: w.calm ? parent.width - w.cw * 6 : w.cw * 2; y: -w.rh / 2; text: "^(-)"; color: pal.okay; Rectangle { z: -1; anchors.fill: parent; color: w.calm ? pal.bg : pal.panel } }
+        T { visible: list.contentY + list.height < list.contentHeight - 1; x: w.calm ? parent.width - w.cw * 6 : w.cw * 2; y: parent.height - w.rh * 0.35; text: "v(+)"; color: pal.okay; Rectangle { z: -1; anchors.fill: parent; color: w.calm ? pal.bg : pal.panel } }
       }
 
       // образец палитры: терминал и код в её цветах
@@ -659,13 +626,12 @@ SkinWindow {
         function f(c, t) { return "<font color=\"" + c + "\">" + String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/ /g, "&nbsp;") + "</font>" }
         x: well.x + well.width + w.cw * 2; y: well.y
         width: parent.width - x - w.cw * 2; height: well.height
-        radius: w.calm ? 6 : 0
         color: ro.bg || pal.bg
         border { width: 1; color: sample.ro.line || pal.line }
         Column {
           x: w.cw * 1.5; y: w.rh * 0.5
           Text {
-            font.family: pal.font; font.pixelSize: w.fs
+            font.family: pal.font; font.pixelSize: pal.size
             textFormat: Text.RichText
             lineHeightMode: Text.FixedHeight; lineHeight: w.rh
             readonly property var a: sample.ro
@@ -695,7 +661,7 @@ SkinWindow {
           Text {
             visible: !!w.draft && !w.draft.from && !!sample.ro.accent && (sample.ro.accent !== w.draft.accent.toLowerCase() || sample.ro.alert !== w.draft.alert.toLowerCase())
             width: sample.width - w.cw * 3; topPadding: w.rh * 0.5
-            wrapMode: Text.Wrap; font.family: pal.font; font.pixelSize: w.fs; color: sample.ro.warn || pal.warn
+            wrapMode: Text.Wrap; font.family: pal.font; font.pixelSize: pal.size; color: sample.ro.warn || pal.warn
             text: "accent and alert are moved away from the background to stay readable"
           }
         }
@@ -714,19 +680,18 @@ SkinWindow {
     }
 
     T {
-      x: w.calm ? 26 : w.cw * 3; y: parent.height - w.rh - 7
-      text: w.note ? (w.calm ? "" : "* ") + w.note : !StoreShared.loaded ? "reading the options" : w.menu === "search" ? (w.stands(0) ? w.rows.length + " found" : "") : w.calm ? "/ search   ? help   s save" : "tab button   / search   ? help   z hidden   s save   esc back"
+      x: w.cw * 3; y: parent.height - w.rh - 7
+      text: w.note ? "* " + w.note : !StoreShared.loaded ? "reading the options" : w.menu === "search" ? (w.stands(0) ? w.rows.length + " found" : "") : w.calm ? "/ search   ? help   s save" : "tab button   / search   ? help   z hidden   s save   esc back"
       color: w.note ? pal.okay : pal.dim
     }
 
     // ── диалог поверх ──
-    Rectangle { visible: w.calm && dbox.visible && dbox.d.k !== "color"; anchors.fill: parent; radius: 10; color: pal.alpha(pal.bg, 0.6) }
-    Rectangle { visible: !w.calm && dbox.visible; x: dbox.x + 8; y: dbox.y + 8; width: dbox.width; height: dbox.height; color: Qt.rgba(0, 0, 0, 0.5) }
+    Rectangle { visible: dbox.visible && !w.calm; x: dbox.x + 8; y: dbox.y + 8; width: dbox.width; height: dbox.height; color: Qt.rgba(0, 0, 0, 0.5) }
     Frame {
       id: dbox
       readonly property var d: w.dlg || ({ k: "", t: "" })
       visible: !!w.dlg
-      border.color: w.calm ? pal.line : pal.accent
+      border.color: pal.accent
       width: Math.round(w.cw * (d.k === "help" ? 76 : d.k === "color" ? 50 : 60))
       height: w.rh * 4 + (d.k === "pick" ? picks.lines * w.rh + 8 : d.k === "input" ? w.rh * 2.6 : d.k === "help" ? helpT.implicitHeight : d.k === "yesno" ? w.rh : d.k === "color" ? w.rh * 5.5 : w.rh * 10)
       // у палитры — над списком, чтобы образец справа был виден
@@ -735,15 +700,15 @@ SkinWindow {
       MouseArea { anchors.fill: parent }
       Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: w.calm ? 4 : -w.rh / 2; width: dt.implicitWidth + w.cw * 2; height: w.rh; color: w.calm ? "transparent" : pal.panel
-        T { id: dt; anchors.centerIn: parent; text: dbox.d.t; color: w.calm ? pal.bright : pal.accent; font.weight: w.calm ? Font.DemiBold : Font.Bold }
+        y: -w.rh / 2; width: dt.implicitWidth + w.cw * 2; height: w.rh; color: pal.panel
+        T { id: dt; anchors.centerIn: parent; text: dbox.d.t; color: pal.accent; font.bold: true }
       }
 
       // один из списка
       Rectangle {
         visible: dbox.d.k === "pick"
-        x: w.calm ? 12 : w.cw * 2; y: w.calm ? w.rh + 8 : w.rh; width: parent.width - x * 2; height: picks.height + 8
-        color: w.calm ? "transparent" : pal.bg; border { width: w.calm ? 0 : 1; color: pal.line }
+        x: w.cw * 2; y: w.rh; width: parent.width - w.cw * 4; height: picks.height + 8
+        color: pal.bg; border { width: 1; color: pal.line }
         ListView {
           id: picks
           readonly property var opts: dbox.d.k === "pick" ? dbox.d.opts : []
@@ -761,10 +726,9 @@ SkinWindow {
             readonly property var o: picks.opts[index] || ({ l: "" })
             readonly property bool on: index === w.dAt
             width: picks.width; height: w.rh
-            color: on ? w.litFill : "transparent"
-            radius: w.calm ? 6 : 0
-            T { x: w.cw; text: w.calm ? (pk.o.v === dbox.d.cur ? "󰄬" : "") : pk.o.v === dbox.d.cur ? "(X)" : "( )"; color: w.calm ? pal.accent : pk.on ? pal.bg : pk.o.v === dbox.d.cur ? pal.okay : pal.dim }
-            T { x: w.cw * 5; width: parent.width - x - psw.width - w.cw * 2; elide: Text.ElideRight; text: pk.o.l; color: pk.on ? w.litInk : pal.fg; font.bold: pk.on && !w.calm }
+            color: on ? pal.accent : "transparent"
+            T { x: w.cw; text: pk.o.v === dbox.d.cur ? "(X)" : "( )"; color: pk.on ? pal.bg : pk.o.v === dbox.d.cur ? pal.okay : pal.dim }
+            T { x: w.cw * 5; width: parent.width - x - psw.width - w.cw * 2; elide: Text.ElideRight; text: pk.o.l; color: pk.on ? pal.bg : pal.fg; font.bold: pk.on }
             Row { id: psw; anchors { right: parent.right; rightMargin: w.cw; verticalCenter: parent.verticalCenter } Repeater { model: pk.o.sw || []; Rectangle { required property var modelData; width: Math.round(w.cw * 2.5); height: w.rh - 4; color: modelData; border { width: 1; color: pal.line } } } }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { w.dAt = pk.index; w.accept() } }
           }
@@ -778,13 +742,12 @@ SkinWindow {
         T { text: dbox.d.hint || ""; color: pal.dim }
         Rectangle {
           y: w.rh * 1.2; width: parent.width; height: w.rh + 6
-          radius: w.calm ? 6 : 0
           color: pal.bg; border { width: 1; color: w.dErr ? pal.alert : pal.line }
           TextInput {
             id: field
             x: w.cw; width: parent.width - w.cw * 2; height: parent.height
             verticalAlignment: TextInput.AlignVCenter; clip: true
-            color: pal.bright; font.family: pal.font; font.pixelSize: w.fs
+            color: pal.bright; font.family: pal.font; font.pixelSize: pal.size
             selectionColor: pal.accent; selectedTextColor: pal.bg
             onTextEdited: w.dErr = ""
             Keys.onPressed: e => w.typed(e)
@@ -797,10 +760,10 @@ SkinWindow {
       Text {
         id: helpT
         visible: dbox.d.k === "help"
-        x: w.cw * 2; y: w.calm ? w.rh + 12 : w.rh; width: parent.width - w.cw * 4
+        x: w.cw * 2; y: w.rh; width: parent.width - w.cw * 4
         wrapMode: Text.Wrap; textFormat: Text.PlainText
-        color: pal.fg; font.family: pal.font; font.pixelSize: w.fs
-        lineHeightMode: Text.FixedHeight; lineHeight: w.calm ? 22 : w.rh
+        color: pal.fg; font.family: pal.font; font.pixelSize: pal.size
+        lineHeightMode: Text.FixedHeight; lineHeight: w.rh
         text: visible ? w.helpText(dbox.d.row) : ""
       }
 
@@ -826,9 +789,9 @@ SkinWindow {
             readonly property real v: dbox.d.k !== "color" ? 0 : [dbox.d.h, dbox.d.s, dbox.d.l][index]
             readonly property bool on: w.dAt === index
             width: Math.round(w.cw * 46); height: w.rh
-            color: on ? w.litFill : "transparent"; radius: w.calm ? 6 : 0
-            T { x: w.cw; text: hr.modelData; color: hr.on ? w.litInk : pal.fg }
-            T { x: w.cw * 13; text: (w.calm ? " " : "[") + (w.calm ? "━" : "#").repeat(Math.round(hr.v * 24)) + (w.calm ? "─" : "-").repeat(24 - Math.round(hr.v * 24)) + (w.calm ? " " : "]"); color: hr.on ? w.litInk : pal.dim
+            color: on ? pal.accent : "transparent"
+            T { x: w.cw; text: hr.modelData; color: hr.on ? pal.bg : pal.fg }
+            T { x: w.cw * 13; text: "[" + "#".repeat(Math.round(hr.v * 24)) + "-".repeat(24 - Math.round(hr.v * 24)) + "]"; color: hr.on ? pal.bg : pal.dim
               MouseArea {
                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                 function pull(x) { w.dAt = hr.index; var v = Math.max(0, Math.min(1, (x / w.cw - 1) / 24)); w.tune(hr.index === 0 ? { h: Math.min(v, 0.999), typed: "" } : hr.index === 1 ? { s: v, typed: "" } : { l: v, typed: "" }) }
@@ -836,7 +799,7 @@ SkinWindow {
                 onPositionChanged: m => { if (pressed) pull(m.x) }
               }
             }
-            T { x: w.cw * 40; width: w.cw * 5; horizontalAlignment: Text.AlignRight; text: Math.round(hr.v * (hr.index ? 100 : 360)); color: hr.on ? w.litInk : pal.accent2 }
+            T { x: w.cw * 40; width: w.cw * 5; horizontalAlignment: Text.AlignRight; text: Math.round(hr.v * (hr.index ? 100 : 360)); color: hr.on ? pal.bg : pal.accent2 }
           }
         }
       }
@@ -853,9 +816,9 @@ SkinWindow {
             required property int index
             readonly property bool on: w.dAt === index
             y: w.rh * (index + 1); width: Math.round(w.cw * 20); height: w.rh
-            color: on ? w.litFill : "transparent"; radius: w.calm ? 6 : 0
-            T { x: w.cw; text: cr.modelData; color: cr.on ? w.litInk : pal.fg }
-            T { anchors { right: parent.right; rightMargin: w.cw } text: dbox.d.k === "curve" ? "(" + Number(dbox.d.c[cr.index]).toFixed(2) + ")" : ""; color: cr.on ? w.litInk : pal.accent2 }
+            color: on ? pal.accent : "transparent"
+            T { x: w.cw; text: cr.modelData; color: cr.on ? pal.bg : pal.fg }
+            T { anchors { right: parent.right; rightMargin: w.cw } text: dbox.d.k === "curve" ? "(" + Number(dbox.d.c[cr.index]).toFixed(2) + ")" : ""; color: cr.on ? pal.bg : pal.accent2 }
             MouseArea { anchors.fill: parent; onClicked: w.dAt = cr.index; onWheel: g => { w.dAt = cr.index; w.bend(g.angleDelta.y > 0 ? 1 : -1, false) } }
           }
         }
@@ -894,7 +857,7 @@ SkinWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - w.rh * 1.6
         spacing: w.cw * 3
-        Btn { label: dbox.d.k === "help" ? (w.calm ? "Close" : "Exit") : dbox.d.k === "yesno" ? "Yes" : dbox.d.k === "pick" ? "Select" : "Ok"; on: dbox.d.k !== "yesno" || w.dAt === 0; onHit: { if (dbox.d.k === "yesno") w.dAt = 0; w.accept() } }
+        Btn { label: dbox.d.k === "help" ? "Exit" : dbox.d.k === "yesno" ? "Yes" : dbox.d.k === "pick" ? "Select" : "Ok"; on: dbox.d.k !== "yesno" || w.dAt === 0; onHit: { if (dbox.d.k === "yesno") w.dAt = 0; w.accept() } }
         Btn { visible: dbox.d.k !== "help"; label: dbox.d.k === "yesno" ? "No" : "Cancel"; on: dbox.d.k === "yesno" && w.dAt === 1; onHit: w.cancel() }
       }
     }

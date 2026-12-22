@@ -21,11 +21,12 @@ PanelWindow {
   readonly property var veil: pal.opt.mask === false ? ["--full"] : []
 
   HxPal { id: pal }
-  // спокойный профиль: сначала карточка DashCalm, полная доска — по z
+  // HEX Minimal: небольшое окно с тремя панелями (часы, трафик, программы); узлы, сокеты и вход — по 1 / 3 / 5 во всё окно
   readonly property bool calm: pal.look.variant === "minimal"
-  property bool full: false
-  readonly property bool mini: calm && !full
-  readonly property string skyText: sky.text
+  readonly property var main: calm ? [0, 2, 4] : [0, 1, 2, 3, 4, 5]
+  function show(p) { pane = p; if (main.indexOf(p) === -1) zoom = true }
+  function unzoom() { zoom = false; if (main.indexOf(pane) === -1) pane = 4 }
+  function step(d) { if (zoom) pane = (pane + d + 6) % 6; else pane = main[(main.indexOf(pane) + d + main.length) % main.length] }
   readonly property var look: pal
   TextMetrics { id: ch; font.family: pal.font; font.pixelSize: pal.size; text: "0" }
   readonly property real cw: ch.advanceWidth
@@ -150,7 +151,7 @@ PanelWindow {
   property bool byMem: false
   readonly property int nameCols: Math.max(16, Math.min(60, Math.floor((zoom ? field.width : field.c) / cw) - 3 - 9 - 7 - 5))
   readonly property var tops: (sys.procs || []).filter(p => p.cpu > 0 || p.mem > 0).sort((a, b) => byMem ? b.mem - a.mem : b.cpu - a.cpu || b.mem - a.mem).map(p => ({
-    pid: p.pid, start: p.start, app: p.name, copy: String(p.pid), mine: p.mine, cpu: p.cpu, mem: p.mem,
+    pid: p.pid, start: p.start, app: p.name, copy: String(p.pid), mine: p.mine,
     c: [[lpad(p.pid, 7), 9, pal.dim], [p.name, nameCols, p.mine ? pal.fg : pal.warn], [lpad(p.cpu.toFixed(1), 5), 7, p.cpu > 50 ? pal.alert : p.cpu > 5 ? pal.accent2 : pal.dim], [lpad(bytes(p.mem), 5), 0, pal.fg]] }))
   readonly property var auths: logs.map(e => ({ copy: e.t + " " + e.who + ": " + e.m,
     c: [["[" + e.k + "]", 4, e.k === "+" ? pal.okay : e.k === "-" ? pal.warn : e.k === "!" ? pal.alert : pal.accent], [e.t, 6, pal.dim], [e.who, 9, pal.accent2], [(e.n > 1 ? "x" + e.n + " " : "") + e.m, 0, pal.fg]] }))
@@ -168,7 +169,7 @@ PanelWindow {
   function list(p) { return p === 1 ? hosts : p === 3 ? socks : p === 4 ? tops : p === 5 ? auths : [] }
   function row(p) { var n = list(p).length; return rows[p] < 0 ? n - 1 : Math.min(rows[p], n - 1) }
   function pick(p, i) { var r = rows.slice(), n = list(p).length; r[p] = p === 5 && i >= n - 1 ? -1 : Math.max(0, Math.min(n - 1, i)); rows = r }
-  onOnChanged: if (on) { full = false; zoom = false; month = 0; ask = null; note = ""; rows = [0, 0, 0, 0, 0, -1]; keysItem.forceActiveFocus() }
+  onOnChanged: if (on) { unzoom(); month = 0; ask = null; note = ""; rows = [0, 0, 0, 0, 0, -1]; keysItem.forceActiveFocus() }
 
   // окно программы по имени процесса; у браузеров и Electron имя процесса и класс окна совпадают не всегда — ищем вхождение
   function jump(app) {
@@ -185,7 +186,7 @@ PanelWindow {
   function act(p) {
     var r = list(p)[row(p)]
     if (p === 0) month = 0
-    else if (p === 2) zoom = !zoom
+    else if (p === 2) { if (zoom) unzoom(); else zoom = true }
     else if (r) { if (p === 3 || p === 4) jump(r.app); else copy(r.copy) }
   }
   Process {
@@ -203,24 +204,10 @@ PanelWindow {
     if (i >= 0) s = "zysqxhjkl"[i]              // русская раскладка
     if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
     if (ask) { var a = ask; ask = null; if (s === "y") a.go(); else say("cancelled"); return }
-    if (mini) {
-      if (k === Qt.Key_Escape || s === "q") close()
-      else if (k === Qt.Key_Down || s === "j") pick(4, row(4) + 1)
-      else if (k === Qt.Key_Up || s === "k") pick(4, row(4) - 1)
-      else if (k === Qt.Key_Left || s === "h") month--
-      else if (k === Qt.Key_Right || s === "l") month++
-      else if (k === Qt.Key_Home) month = 0
-      else if (k === Qt.Key_Return || k === Qt.Key_Enter) act(4)
-      else if (s === "x") end(tops[row(4)])
-      else if (s === "s") byMem = !byMem
-      else if (s === "z") { full = true; pane = 1 }
-      return
-    }
-    if (calm && !zoom && (k === Qt.Key_Escape || s === "q")) { full = false; return }
-    if (k === Qt.Key_Escape || s === "q") { if (zoom) zoom = false; else close() }
-    else if (/^[0-5]$/.test(s)) pane = Number(s)
-    else if (k === Qt.Key_Tab || k === Qt.Key_Right || s === "l") pane = (pane + 1) % 6
-    else if (k === Qt.Key_Backtab || k === Qt.Key_Left || s === "h") pane = (pane + 5) % 6
+    if (k === Qt.Key_Escape || s === "q") { if (zoom) unzoom(); else close() }
+    else if (/^[0-5]$/.test(s)) show(Number(s))
+    else if (k === Qt.Key_Tab || k === Qt.Key_Right || s === "l") step(1)
+    else if (k === Qt.Key_Backtab || k === Qt.Key_Left || s === "h") step(-1)
     else if (k === Qt.Key_Down || s === "j") { if (pane === 0) month++; else pick(pane, row(pane) + 1) }
     else if (k === Qt.Key_Up || s === "k") { if (pane === 0) month--; else pick(pane, row(pane) - 1) }
     else if (k === Qt.Key_PageDown) pick(pane, row(pane) + 10)
@@ -228,7 +215,7 @@ PanelWindow {
     else if (k === Qt.Key_Home) pick(pane, 0)
     else if (k === Qt.Key_End) pick(pane, 9999)
     else if (k === Qt.Key_Return || k === Qt.Key_Enter) act(pane)
-    else if (s === "z") zoom = !zoom
+    else if (s === "z") { if (zoom) unzoom(); else zoom = true }
     else if (s === "y") { var r = list(pane)[row(pane)]; if (r) copy(r.copy) }
     else if (s === "s" && pane === 4) byMem = !byMem
     else if (s === "x" && pane === 4) end(tops[row(4)])
@@ -242,7 +229,7 @@ PanelWindow {
     property rect cell                       // место в сетке; развёрнутая занимает всё поле
     readonly property bool lit: win.pane === no
     default property alias content: body.data
-    visible: !win.zoom || lit
+    visible: win.zoom ? lit : win.main.indexOf(no) !== -1
     x: win.zoom ? 0 : cell.x; y: win.zoom ? 0 : cell.y
     width: win.zoom ? field.width : cell.width; height: win.zoom ? field.height : cell.height
     Rectangle {
@@ -310,21 +297,27 @@ PanelWindow {
   }
 
   Rectangle {
-    anchors.fill: parent
-    color: pal.alpha(pal.bg, win.mini ? 0.45 : 0.96)
+    visible: win.calm
+    anchors.fill: parent; opacity: win.t
+    color: pal.alpha(pal.bg, 0.45)
+    MouseArea { anchors.fill: parent; onClicked: win.close() }
+  }
+  Rectangle {
+    anchors.centerIn: parent
+    width: win.calm ? Math.min(parent.width - 40, Math.round(win.cw * 112)) : parent.width
+    height: win.calm ? Math.min(parent.height - 40, win.rh * 28) : parent.height
+    color: pal.alpha(pal.bg, 0.96)
     opacity: win.t
-    MouseArea { anchors.fill: parent; onClicked: if (win.mini) win.close() }
-    Loader { active: win.calm; visible: win.mini; anchors.fill: parent; sourceComponent: Item { MouseArea { anchors.fill: dc } DashCalm { id: dc; d: win; pal: win.look } } }
+    MouseArea { anchors.fill: parent }
     Item { id: keysItem; focus: true; Keys.onPressed: e => { win.keys(e); e.accepted = true } }
 
     Item {
       id: field
-      visible: !win.mini
-      anchors { fill: parent; margins: 12; topMargin: 6; bottomMargin: win.rh + 6 + (win.zoom ? 0 : dump.height + 8) }
+      anchors { fill: parent; margins: 12; topMargin: 6; bottomMargin: win.rh + 6 + (win.zoom || win.calm ? 0 : dump.height + 8) }
       readonly property int gap: 6
-      readonly property int a: Math.round(width * 0.31)
-      readonly property int c: Math.round(width * 0.33)
-      readonly property int b: width - a - c - gap * 2
+      readonly property int a: Math.round(width * (win.calm ? 0.42 : 0.31))
+      readonly property int c: win.calm ? width - a - gap : Math.round(width * 0.33)
+      readonly property int b: win.calm ? a : width - a - c - gap * 2
       readonly property int ha: win.rh * 16 + 14
 
       Pane {
@@ -360,7 +353,7 @@ PanelWindow {
             anchors { horizontalCenter: parent.horizontalCenter; top: big.bottom; topMargin: 4 }
             readonly property var w: win.host.weather
             readonly property var sorts: [[[0], "clear"], [[1, 2], "partly cloudy"], [[3], "overcast"], [[45, 48], "fog"], [[51, 53, 55, 56, 57], "drizzle"], [[61, 63, 65, 66, 67, 80, 81, 82], "rain"], [[71, 73, 75, 77, 85, 86], "snow"], [[95, 96, 99], "thunderstorm"]]
-            text: !w ? "weather: set a city in Customizer" : w.error ? String(w.error)
+            text: !w ? win.calm ? "" : "weather: set a city in Customizer" : w.error ? String(w.error)
               : Math.round(w.temp) + "° " + ((sorts.find(s => s[0].indexOf(w.code) !== -1) || ["", ""])[1]) + ", " + Math.round(w.min) + "…" + Math.round(w.max) + "°, wind " + Math.round(w.wind)
             color: pal.dim
           }
@@ -406,7 +399,7 @@ PanelWindow {
         no: 2
         readonly property var cur: win.rates.length ? win.rates[win.rates.length - 1] : [0, 0]
         extra: "↓ " + win.bytes(cur[0]) + "/s  ↑ " + win.bytes(cur[1]) + "/s"
-        cell: Qt.rect(field.a + field.gap, 0, field.b, field.ha)
+        cell: win.calm ? Qt.rect(0, field.ha + field.gap, field.a, field.height - field.ha - field.gap) : Qt.rect(field.a + field.gap, 0, field.b, field.ha)
         Canvas {
           id: graph
           anchors.fill: parent
@@ -448,7 +441,7 @@ PanelWindow {
       Pane {
         no: 4; extra: (win.sys.load ? "load " + win.sys.load[0] : "") + (win.sys.temp ? "  " + win.sys.temp + "°" : "")
         readonly property int split: Math.round(field.height * 0.58)
-        cell: Qt.rect(field.a + field.b + field.gap * 2, 0, field.c, split)
+        cell: win.calm ? Qt.rect(field.a + field.gap, 0, field.c, field.height) : Qt.rect(field.a + field.b + field.gap * 2, 0, field.c, split)
         Column {
           id: meters
           width: parent.width
@@ -457,7 +450,7 @@ PanelWindow {
           Grid {
             columns: 2
             Repeater {
-              model: meters.cores.length
+              model: win.calm ? 0 : meters.cores.length
               T {
                 required property int index
                 readonly property int v: meters.cores[index] || 0
@@ -468,12 +461,13 @@ PanelWindow {
             }
           }
           Repeater {
-            model: [["mem", win.sys.mem], ["dsk", win.sys.disk]]
+            // [подпись, [занято, всего], значение справа]
+            model: (win.calm ? [["cpu", [meters.cores.reduce((a, b) => a + b, 0), meters.cores.length * 100], ""]] : []).concat([["mem", win.sys.mem], ["dsk", win.sys.disk]])
             T {
               required property var modelData
               readonly property var v: modelData[1] || [0, 1]
               width: meters.width; color: v[0] / v[1] > 0.9 ? pal.alert : pal.okay
-              text: modelData[0] + win.gauge(v[0] / v[1], Math.floor(meters.width / win.cw) - 17) + win.lpad(win.bytes(v[0]) + "/" + win.bytes(v[1]), 11)
+              text: modelData[0] + win.gauge(v[0] / v[1], Math.floor(meters.width / win.cw) - 17) + win.lpad(modelData.length > 2 ? Math.round(v[0] / (v[1] || 1) * 100) + "%" : win.bytes(v[0]) + "/" + win.bytes(v[1]), 11)
             }
           }
           T { text: win.pad("    PID", 9) + win.pad("PROGRAM", win.nameCols) + win.pad(win.byMem ? " cpu%" : " CPU%", 7) + (win.byMem ? "  MEM" : "  mem"); color: pal.dim; width: parent.width }
@@ -492,7 +486,7 @@ PanelWindow {
     // hexdump: те же 16 байт в строке, что у hexdump -C, данные — о самой системе
     Item {
       id: dump
-      visible: !win.zoom && !win.mini
+      visible: !win.zoom && !win.calm
       anchors { left: parent.left; right: parent.right; bottom: bar.top; leftMargin: 12 + win.cw; rightMargin: 12; bottomMargin: 4 }
       height: win.rh * 3
       clip: true
@@ -501,7 +495,7 @@ PanelWindow {
         + " load " + (win.sys.load || []).join(" ") + " mem " + (win.sys.mem ? bytes_(win.sys.mem[0]) : "") + " swap " + bytes_(win.sys.swap || 0) + " dev " + (win.net.self ? win.net.self.dev : "") + " "
       function bytes_(n) { return win.bytes(n) }
       property int off: 0
-      Timer { interval: 700; repeat: true; running: win.on && !win.zoom && !win.mini; onTriggered: dump.off += 1 }
+      Timer { interval: 700; repeat: true; running: dump.visible && win.on; onTriggered: dump.off += 1 }
       function dumpLine(n) {
         var h = "", a = "", s = src
         for (var i = 0; i < 16; i++) { var c = s.charCodeAt((n * 16 + i) % s.length) & 255; h += (c < 16 ? "0" : "") + c.toString(16) + (i === 7 ? "  " : " "); a += c > 31 && c < 127 ? String.fromCharCode(c) : "." }
@@ -516,7 +510,6 @@ PanelWindow {
     // строка состояния tmux
     Rectangle {
       id: bar
-      visible: !win.mini
       anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
       height: win.rh + 2
       color: win.ask ? pal.warn : pal.panel
@@ -531,14 +524,14 @@ PanelWindow {
             height: bar.height; leftPadding: win.cw
             text: index + ":" + win.names[index] + (win.pane === index ? win.zoom ? "*Z" : "*" : " ")
             color: win.pane === index ? pal.accent : pal.dim
-            TapHandler { onTapped: win.pane = index }
+            TapHandler { onTapped: win.show(index) }
           }
         }
       }
       T {
         x: win.ask ? win.cw : bar.width - width - win.cw; height: parent.height
         color: win.ask ? pal.bg : win.note ? pal.bright : pal.dim
-        text: win.ask ? win.ask.text : win.note || ["j/k month  enter today", "enter copy address", "", "enter go to window  y copy", "enter go to window  x kill  s sort", "enter copy line"][win.pane] + "   z zoom  esc close"
+        text: win.ask ? win.ask.text : win.note || win.calm && "z zoom  esc close" || ["j/k month  enter today", "enter copy address", "", "enter go to window  y copy", "enter go to window  x kill  s sort", "enter copy line"][win.pane] + "   z zoom  esc close"
       }
     }
   }

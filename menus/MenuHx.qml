@@ -14,8 +14,9 @@ import ".." as Parts
 // Настройка: { n, v, d — описание, act() — Enter, adj(±1) — ←→, set(строка) → ошибка или "", vals — варианты для Tab }.
 MenuBase {
   id: m
-  readonly property bool calm: pal.look.variant === "minimal"   // спокойный вид — MenuCalm.qml
-  body: calm && calmView.item ? calmView.item.body : sbody
+  body: sbody
+  // HEX Minimal: без шапки, баннера и заголовков — список модулей, настройки, приглашение
+  readonly property bool calm: pal.look.variant === "minimal"
 
   Parts.HxPal { id: pal }
   readonly property var look: pal
@@ -84,7 +85,7 @@ MenuBase {
         return "" } }
   }
   function level(n, v, d, put, step) {
-    return { n: n, v: v < 0 ? "-" : gauge(v), num: v, put: put, d: d, vals: [], adj: x => put(Math.max(0, Math.min(1, v + x * (step || 0.05)))),
+    return { n: n, v: v < 0 ? "-" : gauge(v), d: d, vals: [], adj: x => put(Math.max(0, Math.min(1, v + x * (step || 0.05)))),
       set: s => { var k = /^([+-]?)(\d{1,3})%?$/.exec(s)
         if (!k || Number(k[2]) > 100) return "expected 0-100"
         var x = Number(k[2]) / 100
@@ -170,7 +171,7 @@ MenuBase {
       go: () => SystemTray.items.values.length + " programs" },
     { id: "power", group: "post", path: "session/power", info: "battery, sleep and the way out",
       value: hasBat ? pct(battery.percentage) : "ac", bad: hasBat && battery.percentage < 0.15,
-      opts: () => [Object.assign(info("BATTERY", hasBat ? gauge(battery.percentage) : "none", !hasBat ? "on mains" : battery.state === UPowerDeviceState.Charging ? "charging" : Math.abs(battery.changeRate).toFixed(1) + " W"), hasBat ? { num: battery.percentage } : {}),
+      opts: () => [info("BATTERY", hasBat ? gauge(battery.percentage) : "none", !hasBat ? "on mains" : battery.state === UPowerDeviceState.Charging ? "charging" : Math.abs(battery.changeRate).toFixed(1) + " W"),
         st.profile ? { n: "POLICY", v: st.profile, d: "enter: next power profile", act: () => st.cycleProfile() } : info("POLICY", tlp.mode || "-", tlp.limit ? "tlp, charge limit " + tlp.limit + "%" : "tlp"),
         flag("AWAKE", st.caffeine, "never sleep", () => st.toggleCaffeine()),
         { n: "LOCK", v: "run", d: "lock the screen", act: () => { close(); run(["omarchy-system-lock"]) } },
@@ -301,12 +302,10 @@ MenuBase {
   function recall(d) { back_ = Math.max(0, Math.min(hist.length, back_ + d)); if (back_ > 0) line = hist[hist.length - back_] }
 
   // ── вид ──
-  Loader { id: calmView; readonly property var menu: m; active: m.calm; anchors.fill: parent; sourceComponent: Item { readonly property Item body: mc.body; MenuCalm { id: mc; m: calmView.menu; pal: calmView.menu.look } } }
   Rectangle {
     id: con
-    visible: !m.calm
     anchors.centerIn: parent
-    width: Math.min(parent.width - 60, Math.round(m.cw * 116)); height: Math.min(parent.height - 90, m.rh * 25)
+    width: Math.min(parent.width - 60, Math.round(m.cw * (m.calm ? 94 : 116))); height: Math.min(parent.height - 90, m.rh * (m.calm ? 17 : 25))
     color: pal.alpha(pal.bg, 0.96)
     border { width: 1; color: pal.accent }
     opacity: m.k
@@ -314,13 +313,21 @@ MenuBase {
 
     Rectangle {
       id: head
-      width: parent.width; height: m.rh + 2
+      visible: !m.calm
+      width: parent.width; height: m.calm ? 0 : m.rh + 2
       color: pal.accent
       Parts.HxDecode { pal: m.look; shown: m.open; x: m.cw; height: parent.height; value: "hex console"; color: pal.bg; font.bold: true }
       T { anchors { right: parent.right; rightMargin: m.cw } height: parent.height; text: m.st && m.st.uptime ? "up " + m.st.uptime : ""; color: pal.bg }
     }
+    // название — в рамке, как у панелей tmux
+    Rectangle {
+      visible: m.calm
+      x: m.cw * 2; y: -Math.round(m.rh / 2); width: cap.implicitWidth + m.cw * 2; height: m.rh; color: pal.bg
+      Parts.HxDecode { id: cap; pal: m.look; shown: m.open; x: m.cw; height: parent.height; value: "hex console"; color: pal.accent; font.bold: true }
+    }
     Column {
       id: banner
+      visible: !m.calm
       x: m.cw * 2; y: head.height + 6
       Parts.HxDecode { pal: m.look; shown: m.open; height: m.rh - 4; color: pal.accent2; value: "       =[ hex, profile " + pal.profile + " ]" }
       Parts.HxDecode { pal: m.look; shown: m.open; height: m.rh - 4; color: pal.dim
@@ -331,8 +338,8 @@ MenuBase {
     Column {
       id: tree
       property bool kbdNav: false       // дерево ведут keys(), рамка KeyNav — только для списков справа
-      x: m.cw; y: banner.y + banner.height + 8
-      width: m.cw * 38
+      x: m.cw; y: m.calm ? m.rh - 4 : banner.y + banner.height + 8
+      width: m.cw * (m.calm ? 30 : 38)
       Repeater {
         model: m.mods.length
         Column {
@@ -341,12 +348,12 @@ MenuBase {
           readonly property var d: m.mods[index]
           readonly property bool lit: index === m.sel
           width: tree.width
-          T { visible: node.index === 0 || m.mods[node.index - 1].group !== node.d.group; x: m.cw; text: node.d.group + "/"; color: pal.accent2 }
+          T { visible: !m.calm && (node.index === 0 || m.mods[node.index - 1].group !== node.d.group); x: m.cw; text: node.d.group + "/"; color: pal.accent2 }
           Rectangle {
             width: tree.width; height: m.rh
             color: node.lit ? (m.page === "" ? pal.accent : pal.line) : nh.hovered ? pal.panel : "transparent"
             readonly property color ink: node.lit && m.page === "" ? pal.bg : pal.fg
-            T { x: m.cw * 3; width: m.cw * 20; text: node.d.path; color: parent.ink }
+            T { x: m.cw * (m.calm ? 1 : 3); width: m.cw * 20; text: m.calm ? node.d.path.split("/").pop() : node.d.path; color: parent.ink }
             T { anchors { right: parent.right; rightMargin: m.cw } width: Math.min(implicitWidth, m.cw * 15); text: node.d.value
               color: node.lit && m.page === "" ? pal.bg : node.d.bad ? pal.alert : pal.dim }
             HoverHandler { id: nh; cursorShape: Qt.PointingHandCursor }
@@ -364,26 +371,29 @@ MenuBase {
       x: tree.x + tree.width + m.cw * 2.5; y: tree.y
       width: parent.width - x - m.cw * 2; height: foot.y - y - 8
       clip: true
-      Parts.HxDecode { pal: m.look; key: m.sel; shown: m.open; height: m.rh; value: "Module options (" + m.full(m.cur) + "):"; color: pal.bright }
-      T { y: m.rh; width: parent.width; text: m.cur.info; color: pal.dim }
+      Parts.HxDecode { visible: !m.calm; pal: m.look; key: m.sel; shown: m.open; height: m.rh; value: "Module options (" + m.full(m.cur) + "):"; color: pal.bright }
+      readonly property int off: m.calm ? 0 : m.rh * 2 + 8
+      T { visible: !m.calm; y: m.rh; width: parent.width; text: m.cur.info; color: pal.dim }
       SectionBody {
         id: sbody
         visible: !!m.cur.sec
-        y: m.rh * 2 + 8; width: parent.width; height: parent.height - y
-        md: m.md; page: !m.calm && m.open && m.cur.sec ? m.cur.sec : ""
+        y: pane.off; width: parent.width; height: parent.height - y
+        md: m.md; page: m.open && m.cur.sec ? m.cur.sec : ""
         ink: pal.fg; dim: pal.dim; line: pal.line; hoverFill: pal.panel; litFill: pal.accent; litInk: pal.bg; field: pal.panel
         radius: 0; font: pal.font; size: pal.size; rowH: m.rh + 3
         textOn: "[x] "; textOff: "[ ] "; bar: "pipes"
       }
       Column {
         visible: !m.cur.sec
-        y: m.rh * 2 + 8; width: parent.width
+        y: pane.off; width: parent.width
         Row {
+          visible: !m.calm
           T { width: m.cw * 13; text: " Name"; color: pal.accent2 }
           T { width: m.cw * 27; text: "Current setting"; color: pal.accent2 }
           T { text: "Description"; color: pal.accent2 }
         }
         Row {
+          visible: !m.calm
           T { width: m.cw * 13; height: m.rh - 6; text: " ----"; color: pal.line }
           T { width: m.cw * 27; height: m.rh - 6; text: "---------------"; color: pal.line }
           T { height: m.rh - 6; text: "-----------"; color: pal.line }
@@ -416,12 +426,12 @@ MenuBase {
     Item {
       id: foot
       anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: m.cw * 2; rightMargin: m.cw * 2; bottomMargin: 6 }
-      height: m.rh * 4 + 4
+      height: m.rh * (m.calm ? m.log.length ? 2 : 1 : 4) + 4
       Rectangle { width: parent.width; height: 1; color: pal.line }
       Column {
         anchors { bottom: prompt.top; left: parent.left; right: parent.right }
         Repeater {
-          model: m.log
+          model: m.calm ? m.log.slice(-1) : m.log
           Row {
             required property var modelData
             T { text: "[" + modelData[0] + "] "; color: modelData[0] === "+" ? pal.okay : modelData[0] === "-" ? pal.alert : pal.accent }
@@ -443,7 +453,7 @@ MenuBase {
       T {
         visible: m.line === ""
         anchors { right: parent.right; bottom: parent.bottom }
-        text: m.page === "" ? "j/k module  enter use  or type: set volume 40" : "enter change  h/l adjust  esc back  ? help"
+        text: m.calm ? "? help" : m.page === "" ? "j/k module  enter use  or type: set volume 40" : "enter change  h/l adjust  esc back  ? help"
         color: pal.dim
       }
     }
