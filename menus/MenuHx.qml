@@ -14,7 +14,8 @@ import ".." as Parts
 // Настройка: { n, v, d — описание, act() — Enter, adj(±1) — ←→, set(строка) → ошибка или "", vals — варианты для Tab }.
 MenuBase {
   id: m
-  body: sbody
+  readonly property bool calm: pal.look.variant === "minimal"   // спокойный вид — MenuCalm.qml
+  body: calm && calmView.item ? calmView.item.body : sbody
 
   Parts.HxPal { id: pal }
   readonly property var look: pal
@@ -83,7 +84,7 @@ MenuBase {
         return "" } }
   }
   function level(n, v, d, put, step) {
-    return { n: n, v: v < 0 ? "-" : gauge(v), d: d, vals: [], adj: x => put(Math.max(0, Math.min(1, v + x * (step || 0.05)))),
+    return { n: n, v: v < 0 ? "-" : gauge(v), num: v, put: put, d: d, vals: [], adj: x => put(Math.max(0, Math.min(1, v + x * (step || 0.05)))),
       set: s => { var k = /^([+-]?)(\d{1,3})%?$/.exec(s)
         if (!k || Number(k[2]) > 100) return "expected 0-100"
         var x = Number(k[2]) / 100
@@ -169,7 +170,7 @@ MenuBase {
       go: () => SystemTray.items.values.length + " programs" },
     { id: "power", group: "post", path: "session/power", info: "battery, sleep and the way out",
       value: hasBat ? pct(battery.percentage) : "ac", bad: hasBat && battery.percentage < 0.15,
-      opts: () => [info("BATTERY", hasBat ? gauge(battery.percentage) : "none", !hasBat ? "on mains" : battery.state === UPowerDeviceState.Charging ? "charging" : Math.abs(battery.changeRate).toFixed(1) + " W"),
+      opts: () => [Object.assign(info("BATTERY", hasBat ? gauge(battery.percentage) : "none", !hasBat ? "on mains" : battery.state === UPowerDeviceState.Charging ? "charging" : Math.abs(battery.changeRate).toFixed(1) + " W"), hasBat ? { num: battery.percentage } : {}),
         st.profile ? { n: "POLICY", v: st.profile, d: "enter: next power profile", act: () => st.cycleProfile() } : info("POLICY", tlp.mode || "-", tlp.limit ? "tlp, charge limit " + tlp.limit + "%" : "tlp"),
         flag("AWAKE", st.caffeine, "never sleep", () => st.toggleCaffeine()),
         { n: "LOCK", v: "run", d: "lock the screen", act: () => { close(); run(["omarchy-system-lock"]) } },
@@ -300,8 +301,10 @@ MenuBase {
   function recall(d) { back_ = Math.max(0, Math.min(hist.length, back_ + d)); if (back_ > 0) line = hist[hist.length - back_] }
 
   // ── вид ──
+  Loader { id: calmView; readonly property var menu: m; active: m.calm; anchors.fill: parent; sourceComponent: Item { readonly property Item body: mc.body; MenuCalm { id: mc; m: calmView.menu; pal: calmView.menu.look } } }
   Rectangle {
     id: con
+    visible: !m.calm
     anchors.centerIn: parent
     width: Math.min(parent.width - 60, Math.round(m.cw * 116)); height: Math.min(parent.height - 90, m.rh * 25)
     color: pal.alpha(pal.bg, 0.96)
@@ -367,7 +370,7 @@ MenuBase {
         id: sbody
         visible: !!m.cur.sec
         y: m.rh * 2 + 8; width: parent.width; height: parent.height - y
-        md: m.md; page: m.open && m.cur.sec ? m.cur.sec : ""
+        md: m.md; page: !m.calm && m.open && m.cur.sec ? m.cur.sec : ""
         ink: pal.fg; dim: pal.dim; line: pal.line; hoverFill: pal.panel; litFill: pal.accent; litInk: pal.bg; field: pal.panel
         radius: 0; font: pal.font; size: pal.size; rowH: m.rh + 3
         textOn: "[x] "; textOff: "[ ] "; bar: "pipes"
