@@ -133,7 +133,7 @@ Scope {
     { n: "decode", a: "<off|text|windows|windows++|all>", h: "decode effect", opts: () => [{ v: "off", t: "none" }, { v: "text", t: "labels" }, { v: "windows", t: "labels and new windows" }, { v: "windows++", t: "labels, new and closed windows" }, { v: "all", t: "also windows of the workspace you switch to" }]
       .map(o => ({ v: o.v, t: o.t + (pal.decode === o.v ? "  (now)" : "") })), go: v => save({ decode: v }) },
     { n: "sound", a: "<off|events|net|keys|all|0-100>", h: "activity sounds, a number is their volume", opts: () => [{ v: "off", t: "silence" }, { v: "events", t: "windows, workspaces, commands" }, { v: "net", t: "clicks of the traffic" }, { v: "keys", t: "clicks of the keyboard" }, { v: "all", t: "everything" }]
-      .map(o => ({ v: o.v, t: o.t + (pal.sound === o.v ? "  (now, volume " + pal.soundVolume + ")" : "") })), free: /^(100|\d{1,2})$/, go: v => save(/^\d/.test(v) ? { soundVolume: Number(v) } : { sound: v }) },
+      .map(o => ({ v: o.v, t: o.t + (pal.activity === o.v ? "  (now, volume " + pal.activityVolume + ")" : "") })), free: /^(100|\d{1,2})$/, go: v => save(/^\d/.test(v) ? { activityVolume: Number(v) } : { activity: v }) },
     { n: "wall", a: "[file]", h: "next wallpaper or a chosen one", opts: () => walls, go: (v, o) => run(o ? ["omarchy", "theme", "bg", "set", o.path] : ["omarchy-theme-bg-next"]) },
     { n: "timer", a: "<minutes>", h: "start a timer", free: /^\d{1,4}$/, go: v => shell("widgets", "timerStart", v) },
     { n: "alarm", a: "<hh:mm>", h: "set the alarm", free: /^([01]?\d|2[0-3]):[0-5]\d$/, go: v => shell("widgets", "alarmSet", v) },

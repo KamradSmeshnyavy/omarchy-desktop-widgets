@@ -8,17 +8,25 @@ import Quickshell.Io
 Scope {
   id: root
   HxPal { id: pal }
-  readonly property bool on: pal.ok && pal.sound !== "off"
+  readonly property bool on: pal.ok && pal.activity !== "off"
+  property bool packed: false
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/omarchy/sounds.json"
+    watchChanges: true; printErrors: false
+    onFileChanged: reload()
+    onLoaded: { try { var s = JSON.parse(text()); root.packed = s.sounds !== false && s.windowSounds === true } catch (e) { root.packed = false } }
+  }
   function play(name) { if (proc.running) proc.write(name + "\n") }
-  function tune() { play("mode " + pal.sound); play("vol " + pal.soundVolume) }
+  function tune() { play("mode " + pal.activity); play("vol " + pal.activityVolume) }
   Connections {
     target: pal
-    function onSoundChanged() { root.tune() }
-    function onSoundVolumeChanged() { root.tune(); root.play("ok") }
+    function onActivityChanged() { root.tune() }
+    function onActivityVolumeChanged() { root.tune(); root.play("ok") }
   }
   Connections {
     target: Hyprland
-    enabled: root.on
+    // включены «события окон» обычного пакета (Customizer → Звуки) — не звучать вдвоём
+    enabled: root.on && !root.packed
     function onRawEvent(e) {
       if (e.name === "openwindow") root.play("open")
       else if (e.name === "closewindow") root.play("close")

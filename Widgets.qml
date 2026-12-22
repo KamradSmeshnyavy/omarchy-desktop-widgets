@@ -174,7 +174,9 @@ Item {
     "angelos":   { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "angelos", powerStyle: "edge", clipboardPanel: "stock" },
     // Mono: Super+M — его KDE Control Station (menus/MenuMono.qml)
     "mono":      { settingsSkin: "mono", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "mono", powerStyle: "edge", clipboardPanel: "stock" },
-    "wired":     { settingsSkin: "wired", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "wired", powerStyle: "edge", clipboardPanel: "stock" }
+    "wired":     { settingsSkin: "wired", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "wired", powerStyle: "edge", clipboardPanel: "stock" },
+    // HEX: Super+M — консоль в духе msfconsole (menus/MenuHx.qml)
+    "hex":       { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "hex", powerStyle: "edge", clipboardPanel: "stock" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -791,6 +793,8 @@ Item {
   MenuShell { host: root; kind: "mono"; source: Qt.resolvedUrl("menus/MenuMono.qml"); dim: 0; ring: "#f2f2f3" }
   // Wired: «layers» — стопка карточек-слоёв, погружение j/k (menus/MenuWired.qml)
   MenuShell { host: root; kind: "wired"; source: Qt.resolvedUrl("menus/MenuWired.qml"); dim: 0.35 }
+  // HEX: консоль — модули, show options, приглашение (menus/MenuHx.qml)
+  MenuShell { host: root; kind: "hex"; source: Qt.resolvedUrl("menus/MenuHx.qml"); dim: 0.4 }
   // плеер райса по Super+Alt+M (playerStyle)
   PlayerHost { id: playerHost; host: root }
   PlayerFull { host: root; card: playerHost }
