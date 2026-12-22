@@ -515,6 +515,8 @@ Item {
       if (bn && root.brute("open", bn)) return
       root.settingsSection = name; root.settingsOpen = true
     }
+    // рентген окон (HxXray.qml): on / off — нажали и отпустили клавишу (n — номер нажатия), toggle — без удержания
+    function xray(how: string, n: string): void { hxXray.command(how, n) }
     function togglePower(): void { if (!root.brute("toggle", "power")) root.powerOpen = !root.powerOpen }
     function openPower(): void { if (!root.brute("open", "power")) root.powerOpen = true }
     function closePower(): void { root.powerOpen = false }
@@ -819,6 +821,9 @@ Item {
   Overview {
     host: root
   }
+
+  // рентген окон HEX: пока зажата Super+Alt+X, поверх каждого окна — что у него внутри
+  HxXray { id: hxXray }
 
   // звёздная карта Space: создаётся, только пока открыта (живые превью окон, шейдер неба)
   LazyLoader {
