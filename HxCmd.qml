@@ -18,6 +18,7 @@ import Quickshell.Wayland
 Scope {
   id: cmd
   required property var host      // Widgets.qml
+  property var sound: null        // HxSound.qml
   property bool on: false
   function toggle() { on = !on }
   function open(text) { on = true; start = text || "" }
@@ -96,6 +97,8 @@ Scope {
   }
   readonly property var number: /^[+-]?\d{1,3}%?$/
 
+  // настройки HEX: ~/.config/omarchy/hex.json
+  function save(o) { pal.opt = Object.assign({}, pal.opt, o); pal.optFile.setText(JSON.stringify(pal.opt, null, 2) + "\n") }
   readonly property var builtin: [
     { n: "ws", a: "<n>", h: "go to workspace", opts: spaces, free: /^([1-9]\d?|[+-]\d)$/, go: v => hypr("hl.dsp.focus({ workspace = '" + (/^[+-]/.test(v) ? "r" + v : v) + "' })") },
     { n: "move", a: "<n>", h: "move this window to workspace", opts: spaces, free: /^[1-9]\d?$/, go: v => onWin(w => "hl.dsp.window.move({ workspace = '" + v + "', follow = false, " + w + " })")() },
@@ -127,8 +130,10 @@ Scope {
     { n: "awake", h: "stay awake or allow idle", go: () => run(["omarchy-toggle-idle"]) },
     { n: "profile", a: "<name>", h: "profile of this rice", opts: () => profiles, go: (v, o) => run([Quickshell.env("HOME") + "/.config/omarchy/plugins/kamradsmeshnyavy.customizer/customizer.sh", "apply", "presets", o.path]) },
     { n: "theme", a: "<name>", h: "Omarchy theme", opts: () => themes, go: v => run(["omarchy", "theme", "set", v]) },
-    { n: "decode", a: "<off|text|windows|all>", h: "decode effect", opts: () => [{ v: "off", t: "none" }, { v: "text", t: "labels" }, { v: "windows", t: "labels and new windows" }, { v: "all", t: "also windows of the workspace you switch to" }]
-      .map(o => ({ v: o.v, t: o.t + (pal.decode === o.v ? "  (now)" : "") })), go: v => pal.optFile.setText(JSON.stringify(Object.assign({}, pal.opt, { decode: v }), null, 2) + "\n") },
+    { n: "decode", a: "<off|text|windows|windows++|all>", h: "decode effect", opts: () => [{ v: "off", t: "none" }, { v: "text", t: "labels" }, { v: "windows", t: "labels and new windows" }, { v: "windows++", t: "labels, new and closed windows" }, { v: "all", t: "also windows of the workspace you switch to" }]
+      .map(o => ({ v: o.v, t: o.t + (pal.decode === o.v ? "  (now)" : "") })), go: v => save({ decode: v }) },
+    { n: "sound", a: "<off|events|net|keys|all|0-100>", h: "activity sounds, a number is their volume", opts: () => [{ v: "off", t: "silence" }, { v: "events", t: "windows, workspaces, commands" }, { v: "net", t: "clicks of the traffic" }, { v: "keys", t: "clicks of the keyboard" }, { v: "all", t: "everything" }]
+      .map(o => ({ v: o.v, t: o.t + (pal.sound === o.v ? "  (now, volume " + pal.soundVolume + ")" : "") })), free: /^(100|\d{1,2})$/, go: v => save(/^\d/.test(v) ? { soundVolume: Number(v) } : { sound: v }) },
     { n: "wall", a: "[file]", h: "next wallpaper or a chosen one", opts: () => walls, go: (v, o) => run(o ? ["omarchy", "theme", "bg", "set", o.path] : ["omarchy-theme-bg-next"]) },
     { n: "timer", a: "<minutes>", h: "start a timer", free: /^\d{1,4}$/, go: v => shell("widgets", "timerStart", v) },
     { n: "alarm", a: "<hh:mm>", h: "set the alarm", free: /^([01]?\d|2[0-3]):[0-5]\d$/, go: v => shell("widgets", "alarmSet", v) },
@@ -294,7 +299,8 @@ Scope {
       }
       function enter() {
         var r = cmd.exec(input.text, sel)
-        if (r.error) { cmd.error = r.error; return }
+        if (r.error) { cmd.error = r.error; if (cmd.sound) cmd.sound.play("err"); return }
+        if (cmd.sound) cmd.sound.play("ok")
         if (r.text) { put(r.text); return }
         var line = r.line || input.text.replace(/^[\s:]+/, "").trim()
         if (line) cmd.remember(line)

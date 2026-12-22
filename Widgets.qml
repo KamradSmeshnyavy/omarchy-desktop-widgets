@@ -828,7 +828,9 @@ Item {
   // рентген окон HEX: пока зажата Super+Alt+X, поверх каждого окна — что у него внутри
   HxXray { id: hxXray }
   // командная строка стола HEX: Super+Shift+;
-  HxCmd { id: hxCmd; host: root }
+  HxCmd { id: hxCmd; host: root; sound: hxSound }
+  // звуки активности (HEX), по умолчанию выключены
+  HxSound { id: hxSound }
   // новые окна проступают из шестнадцатеричных цифр (HEX)
   HxBreach {}
 
