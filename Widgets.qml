@@ -747,6 +747,11 @@ Item {
     host: root
   }
 
+  // дашборд HEX — «recon board»: панели tmux на живых данных (DashHex.qml)
+  DashHex {
+    host: root
+  }
+
   DotMatrixDashboard {
     host: root
   }
