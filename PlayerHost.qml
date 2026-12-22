@@ -16,6 +16,7 @@ PanelWindow {
 
   // вид: playerStyle из widgets.json, auto — по райсу (style.json «rice» / «id»), без райса — surface (цвета темы)
   readonly property var files: ({
+    hex: "players/PlayerHx.qml",
     unit3: "players/PlayerUnit3.qml", bruteon: "players/PlayerBruteon.qml", cozytile: "players/PlayerCozytile.qml",
     rumda: "players/PlayerRumda.qml", surface: "players/PlayerSurface.qml", yami: "players/PlayerYami.qml",
     dotmatrix: "players/PlayerDots.qml", glyph: "players/PlayerDots.qml", vitreus: "players/PlayerVitreus.qml",
@@ -79,6 +80,7 @@ PanelWindow {
   }
   TimerStrip {
     id: strip
+    skin: win.skin && win.skin.strip ? win.skin : null
     host: win.host
     ts: win.host.timers
     y: win.cardH + 10 + lyr.height + (lyr.height > 0 ? 10 : 0)
@@ -90,6 +92,8 @@ PanelWindow {
   Binding { when: !!view.item; target: view.item; property: "mpTitle"; value: win.player && win.player.trackTitle ? win.player.trackTitle : "NO SIGNAL" }
   Binding { when: !!view.item; target: view.item; property: "mpArtist"; value: win.player && win.player.trackArtist ? win.player.trackArtist : "— // —" }
   Binding { when: !!view.item; target: view.item; property: "mpCoverUrl"; value: win.player ? String(win.player.trackArtUrl || "") : "" }
+  Binding { when: !!view.item && view.item.mpAlbum !== undefined; target: view.item; property: "mpAlbum"; value: win.player ? String(win.player.trackAlbum || "") : "" }
+  Binding { when: !!view.item && view.item.mpSource !== undefined; target: view.item; property: "mpSource"; value: win.player ? String(win.player.identity || "") : "" }
   Binding { when: !!view.item; target: view.item; property: "mpPlaying"; value: !!win.player && win.player.isPlaying }
   Binding { when: !!view.item; target: view.item; property: "mpPosition"; value: win.player ? win.player.position : 0 }
   Binding { when: !!view.item && view.item.levels !== undefined; target: view.item; property: "levels"; value: win.host.levels }

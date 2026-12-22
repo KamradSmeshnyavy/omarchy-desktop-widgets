@@ -19,3 +19,4 @@ PlayerFx PlayerFx.qml
 PlayerAng PlayerAng.qml
 PlayerMono PlayerMono.qml
 PlayerWired PlayerWired.qml
+PlayerHx PlayerHx.qml

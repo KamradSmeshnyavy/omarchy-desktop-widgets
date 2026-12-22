@@ -8,17 +8,19 @@ Rectangle {
   id: st
   required property var host
   required property var ts
-  readonly property color fg: host.foreground
-  readonly property color bg: host.background
-  readonly property color accent: host.accent
+  // облик вида плеера вместо цветов темы — если вид просит об этом (skin.strip, HEX)
+  property var skin: null
+  readonly property color fg: skin ? skin.ink : host.foreground
+  readonly property color bg: skin ? skin.bg : host.background
+  readonly property color accent: skin ? skin.accent : host.accent
   function a(c, k) { return Qt.rgba(c.r, c.g, c.b, k) }
-  readonly property string font: Qt.fontFamilies().indexOf("JetBrainsMono Nerd Font") !== -1 ? "JetBrainsMono Nerd Font" : "monospace"
+  readonly property string font: skin ? skin.font : Qt.fontFamilies().indexOf("JetBrainsMono Nerd Font") !== -1 ? "JetBrainsMono Nerd Font" : "monospace"
 
   implicitHeight: col.implicitHeight + 20
-  radius: 14
+  radius: skin ? skin.radius : 14
   color: a(bg, 0.96)
   border.width: 1
-  border.color: a(fg, 0.08)
+  border.color: skin ? skin.line : a(fg, 0.08)
 
   component Chip: Rectangle {
     id: c
@@ -26,7 +28,7 @@ Rectangle {
     property string label
     property bool lit: false
     signal hit()
-    width: cl.implicitWidth + 16; height: 24; radius: 8
+    width: cl.implicitWidth + 16; height: 24; radius: c.s && c.s.skin ? 0 : 8
     color: lit ? c.s.accent : ca.containsMouse ? c.s.a(c.s.fg, 0.14) : c.s.a(c.s.fg, 0.07)
     Text { id: cl; anchors.centerIn: parent; text: c.label; font.family: c.s.font; font.pixelSize: 11; color: c.lit ? c.s.bg : c.s.fg }
     MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: c.hit() }
@@ -97,7 +99,7 @@ Rectangle {
     }
     Rectangle {
       visible: st.ts.running
-      width: parent.width; height: 3; radius: 1.5
+      width: parent.width; height: 3; radius: st.skin ? 0 : 1.5
       color: st.a(st.fg, 0.1)
       Rectangle { width: parent.width * st.ts.frac; height: parent.height; radius: parent.radius; color: st.accent }
     }
@@ -130,9 +132,9 @@ Rectangle {
         }
         Rectangle {
           anchors.verticalCenter: parent.verticalCenter
-          width: 34; height: 18; radius: 9
+          width: 34; height: 18; radius: st.skin ? 0 : 9
           color: st.ts.alarmOn ? st.accent : st.a(st.fg, 0.14)
-          Rectangle { width: 12; height: 12; radius: 6; y: 3; x: st.ts.alarmOn ? parent.width - 15 : 3; color: st.ts.alarmOn ? st.bg : st.a(st.fg, 0.7)
+          Rectangle { width: 12; height: 12; radius: st.skin ? 0 : 6; y: 3; x: st.ts.alarmOn ? parent.width - 15 : 3; color: st.ts.alarmOn ? st.bg : st.a(st.fg, 0.7)
             Behavior on x { NumberAnimation { duration: 160 } } }
           MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: st.ts.toggleAlarm() }
         }
