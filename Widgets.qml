@@ -517,6 +517,9 @@ Item {
     }
     // рентген окон (HxXray.qml): on / off — нажали и отпустили клавишу (n — номер нажатия), toggle — без удержания
     function xray(how: string, n: string): void { hxXray.command(how, n) }
+    // командная строка (HxCmd.qml): cmd — открыть или закрыть, cmdText — открыть с готовым началом («vol »)
+    function cmd(): void { hxCmd.toggle() }
+    function cmdText(text: string): void { hxCmd.open(text) }
     function togglePower(): void { if (!root.brute("toggle", "power")) root.powerOpen = !root.powerOpen }
     function openPower(): void { if (!root.brute("open", "power")) root.powerOpen = true }
     function closePower(): void { root.powerOpen = false }
@@ -824,6 +827,8 @@ Item {
 
   // рентген окон HEX: пока зажата Super+Alt+X, поверх каждого окна — что у него внутри
   HxXray { id: hxXray }
+  // командная строка стола HEX: Super+Shift+;
+  HxCmd { id: hxCmd; host: root }
 
   // звёздная карта Space: создаётся, только пока открыта (живые превью окон, шейдер неба)
   LazyLoader {

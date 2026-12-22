@@ -13,6 +13,7 @@ Scope {
   property bool on: false
   property bool full: false
   property var wins: []
+  property var total: null     // расход всего ноутбука, Вт
   property string lastOff: ""
 
   // «отпустили» может прийти раньше своего «нажали» — такое нажатие уже закончилось
@@ -36,7 +37,7 @@ Scope {
   Process {
     running: ray.on
     command: [Quickshell.env("HOME") + "/.local/bin/omarchy-hex-recon", "xray", "--watch", "1"].concat(ray.full ? ["--full"] : [])
-    stdout: SplitParser { onRead: line => { try { ray.wins = JSON.parse(line).wins } catch (e) {} } }
+    stdout: SplitParser { onRead: line => { try { var d = JSON.parse(line); ray.total = d.total === undefined ? null : d.total; ray.wins = d.wins } catch (e) {} } }
   }
 
   function size(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1) + "G" : Math.round(b / 1048576) + "M" }
@@ -45,6 +46,9 @@ Scope {
   function lines(w) {
     var out = [], bar = w.cpu === null ? "" : "[" + "#".repeat(Math.min(16, Math.ceil(w.cpu / 100 * 16))).padEnd(16, "-") + "]"
     out.push(["cpu", w.cpu === null ? "..." : bar + " " + w.cpu.toFixed(0) + "%", w.cpu >= 90 ? "alert" : "fg"])
+    // ватты окна — оценка (доля времени процессора и графики), поэтому «~»
+    var known = w.watt !== null && w.watt !== undefined
+    if (known || total !== null) out.push(["pwr", (known ? "~" + w.watt.toFixed(1) + " W" : "") + (known && total !== null ? " of " : "") + (total !== null ? total.toFixed(1) + " W" + (known ? "" : " whole laptop") : ""), known && w.watt >= 10 ? "warn" : "fg"])
     out.push(["mem", size(w.mem), w.mem > 4294967296 ? "warn" : "fg"])
     out.push(["proc", w.procs + (w.procs > 1 ? " processes, " : " process, ") + w.threads + " threads", "fg"])
     out.push(["up", span(w.up) + (w.x11 ? "   xwayland" : ""), "fg"])
