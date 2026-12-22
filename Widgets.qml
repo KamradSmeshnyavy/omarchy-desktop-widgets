@@ -145,7 +145,7 @@ Item {
   readonly property var partDefaults: ({
     "default":   { settingsSkin: "space", homeLayout: "glyph", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "drawer", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "grid" },
     "glyph":     { settingsSkin: "glyph", homeLayout: "glyph", homeCards: "glyph", deckLayout: "panel", deckCards: "glyph", settingsPanel: "quick", powerStyle: "glyph", clipboardPanel: "glyph" },
-    "dotmatrix": { settingsSkin: "dotmatrix", homeLayout: "glyph", homeCards: "glyph", deckLayout: "panel", deckCards: "glyph", settingsPanel: "instrument", powerStyle: "edge", clipboardPanel: "stock" },
+    "dotmatrix": { settingsSkin: "dotmatrix", homeLayout: "glyph", homeCards: "glyph", deckLayout: "panel", deckCards: "glyph", settingsPanel: "drawer", powerStyle: "edge", clipboardPanel: "stock" },
     // Vitreus: дом — большие часы, Deck — во весь экран, карточки — материал основы, панели растут из бара
     "vitreus":   { settingsSkin: "vitreus", homeLayout: "minimal", homeCards: "style", deckLayout: "full", deckCards: "style", settingsPanel: "glassring", powerStyle: "edge", clipboardPanel: "stock" },
     // surface: меню выключения Cassini (снимок Сатурна), остальное — по стилю
