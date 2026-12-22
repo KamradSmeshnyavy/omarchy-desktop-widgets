@@ -39,11 +39,13 @@ Scope {
         if (boot.host.rice === "modern") boot.play(1800)
         else if (boot.host.rice === "angelos") return  // у AngelOS — его же загрузка с CD (BootScreen в хосте angelOS)
         else if (boot.host.rice === "mono") return     // у Mono — своя заставка (BootMono.qml)
+        else if (boot.host.rice === "hex") boot.host.playHex()   // журнал загрузки (BootHx.qml)
         else Quickshell.execDetached([boot.transition, "boot", boot.host.rice])
       }
     }
   }
-  Timer { interval: 1500; running: true; onTriggered: if (boot.enabled) check.running = true }
+  // HEX — почти сразу: его чёрный журнал должен опередить рабочий стол
+  Timer { interval: boot.host.rice === "hex" ? 250 : 1500; running: true; onTriggered: if (boot.enabled) check.running = true }
 
   // строки конфигов
   readonly property var sources: [["hypr/hyprland.lua", "/.config/hypr/hyprland.lua"], ["hypr/looknfeel.lua", "/.config/hypr/looknfeel.lua"],

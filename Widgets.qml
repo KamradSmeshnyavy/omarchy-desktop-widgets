@@ -536,7 +536,7 @@ Item {
     function timerDismiss(): void { timerState.dismiss() }
     function alarmSet(hhmm: string): void { timerState.setAlarm(hhmm) }
     function alarmToggle(): void { timerState.toggleAlarm() }
-    function bootIntro(): void { if (root.rice === "modern") bootModern.play(600); else if (root.rice === "mono") bootMono.play(); else Quickshell.execDetached([bootModern.transition, "boot", root.rice]) }
+    function bootIntro(): void { if (root.rice === "modern") bootModern.play(600); else if (root.rice === "mono") bootMono.play(); else if (root.rice === "hex") bootHx.play(); else Quickshell.execDetached([bootModern.transition, "boot", root.rice]) }
     function closeOverview(): void { root.overviewOpen = false }
     function toggleEdit(): void { root.editMode = !root.editMode }
     // Shot: скриншот / запись области, окна или экрана с правкой снимка
@@ -696,6 +696,11 @@ Item {
     id: bootMono
     host: root
   }
+  // заставка HEX — журнал этой загрузки (BootHx.qml); раз за вход её зовёт BootModern
+  BootHx {
+    id: bootHx
+  }
+  function playHex() { bootHx.play() }
 
   // дашборд Modern — его Home на весь экран
   DashModern {
