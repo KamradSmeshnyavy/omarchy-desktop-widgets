@@ -33,7 +33,7 @@ Singleton {
   readonly property color edge: alpha(accent, 0.35)
   readonly property string mono: Qt.fontFamilies().indexOf("JetBrainsMono Nerd Font") !== -1 ? "JetBrainsMono Nerd Font" : "monospace"
   // Retro CRT — Terminess, как у него в Retro/common/Theme.qml
-  readonly property string term: Qt.fontFamilies().indexOf("Terminess Nerd Font Mono") !== -1 ? "Terminess Nerd Font Mono" : mono
+  readonly property string term: ["DotMatrix Term", "Terminess Nerd Font Mono"].find(f => Qt.fontFamilies().indexOf(f) !== -1) || mono
   readonly property string font: rice === "crt" ? term : hud ? mono : vit ? grotesk : (Commons.Style && Commons.Style.font ? Commons.Style.font.family : mono)
   readonly property string sans: font
   readonly property int caps: hud ? Font.AllUppercase : Font.MixedCase

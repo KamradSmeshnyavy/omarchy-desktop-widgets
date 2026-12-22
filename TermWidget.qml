@@ -20,7 +20,7 @@ Item {
 
   readonly property color bg: Commons.Color.background
   readonly property string rice: String(host.rice || "")
-  readonly property string font: rice === "crt" && Qt.fontFamilies().indexOf("Terminess Nerd Font Mono") !== -1 ? "Terminess Nerd Font Mono" : ""
+  readonly property string font: rice === "crt" && ["DotMatrix Term", "Terminess Nerd Font Mono"].find(f => Qt.fontFamilies().indexOf(f) !== -1) || ""
   function hex(c) { return "#" + [c.r, c.g, c.b].map(function(v) { return ("0" + Math.round(v * 255).toString(16)).slice(-2) }).join("") }
 
   // место на экране, с учётом масштаба виджета (scale — вокруг центра)

@@ -9,7 +9,7 @@ PlayerBase {
   implicitWidth: 380; implicitHeight: 96
   readonly property color sand: Qt.tint(accent, Qt.rgba(1, 1, 1, 0.45))
   readonly property color brown: Qt.darker(accent, 1.6)
-  readonly property string px: font("Dogica Pixel", font("Terminess Nerd Font", "monospace"))
+  readonly property string px: font("Dogica Pixel", font("DotMatrix Term", font("Terminess Nerd Font", "monospace")))
   skin: mkSkin({ font: px, ink: brown, dim: alpha(brown, 0.7), bg: sand, panel: Qt.tint(sand, Qt.rgba(1, 1, 1, 0.25)), line: brown,
     accent: brown, onAccent: sand, radius: 999, border: 3, size: 0.7 })
   Rectangle {

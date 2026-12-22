@@ -15,7 +15,7 @@ QtObject {
   readonly property color edge: Qt.rgba(accent.r, accent.g, accent.b, 0.45)
   // шрифт и размер — свои из панели настроек (crt.json → ui), иначе Terminess 14, как у него
   readonly property string font: Crt.CrtUi.font !== "" ? Crt.CrtUi.font
-    : Qt.fontFamilies().indexOf("Terminess Nerd Font Mono") !== -1 ? "Terminess Nerd Font Mono" : "monospace"
+    : ["DotMatrix Term", "Terminess Nerd Font Mono"].find(f => Qt.fontFamilies().indexOf(f) !== -1) || "monospace"
   readonly property int size: Crt.CrtUi.size > 0 ? Crt.CrtUi.size : 14
   function a(c, k) { return Qt.rgba(c.r, c.g, c.b, k) }
 }
