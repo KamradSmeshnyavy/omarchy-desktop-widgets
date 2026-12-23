@@ -510,6 +510,8 @@ Item {
     function closeDashboard(): void { root.dashboardOpen = false }
     function toggleSettings(): void { if (!root.cae("settings")) root.settingsOpen = !root.settingsOpen }
     function openSettings(): void { root.settingsOpen = true }
+    // Super+N: у Caelestia — её боковая панель (уведомления, запись, выключатели), у остальных — история уведомлений
+    function toggleNotifications(): void { if (!root.cae("sidebar")) Quickshell.execDetached(["omarchy-shell", "notifications", "showHistory"]) }
     function closeSettings(): void { root.settingsOpen = false }
     // Панель настроек сразу с раскрытым разделом: wifi | bt | audio.
     function openSettingsSection(name: string): void {
