@@ -508,7 +508,7 @@ Item {
     function toggleDashboard(): void { if (!root.brute("toggle", "dashboard")) root.dashboardOpen = !root.dashboardOpen }
     function openDashboard(): void { if (!root.brute("open", "dashboard")) root.dashboardOpen = true }
     function closeDashboard(): void { root.dashboardOpen = false }
-    function toggleSettings(): void { root.settingsOpen = !root.settingsOpen }
+    function toggleSettings(): void { if (!root.cae("settings")) root.settingsOpen = !root.settingsOpen }
     function openSettings(): void { root.settingsOpen = true }
     function closeSettings(): void { root.settingsOpen = false }
     // Панель настроек сразу с раскрытым разделом: wifi | bt | audio.
@@ -525,7 +525,7 @@ Item {
     function togglePower(): void { if (!root.brute("toggle", "power")) root.powerOpen = !root.powerOpen }
     function openPower(): void { if (!root.brute("open", "power")) root.powerOpen = true }
     function closePower(): void { root.powerOpen = false }
-    function toggleOverview(): void { root.overviewOpen = !root.overviewOpen }
+    function toggleOverview(): void { if (!root.cae("overview")) root.overviewOpen = !root.overviewOpen }
     function toggleTasks(): void { if (!root.brute("toggle", "tasks")) root.tasksOpen = !root.tasksOpen }
     function togglePlayer(): void { if (!root.brute("toggle", "nowplaying")) root.playerOpen = !root.playerOpen }
     function toggleFullPlayer(): void { if (root.playerFull) root.playerFull = false; else root.openFullPlayer() }
@@ -541,7 +541,7 @@ Item {
     function toggleEdit(): void { root.editMode = !root.editMode }
     // Shot: скриншот / запись области, окна или экрана с правкой снимка
     function shot(): void { glyphShot.open() }
-    function togglePrefs(): void { root.prefsOpen = !root.prefsOpen }
+    function togglePrefs(): void { if (!root.cae("prefs")) root.prefsOpen = !root.prefsOpen }
     // Modern: пилюля бара просит остров — страница, "x y w h" пилюли в окне бара, куда расти, hover | click
     function modernIsland(page: string, geom: string, align: string, mode: string): void {
       var g = geom.split(" ").map(Number)
@@ -680,8 +680,17 @@ Item {
     source: "file://" + Quickshell.env("HOME") + "/.local/share/omarchy-bruteon/shell/BruteHost.qml"
     onStatusChanged: if (status === Loader.Error) console.warn("widgets: Bruteon не загрузился — bash install.sh в omarchy-rices")
   }
+  // Caelestia: рамка и панели живут в баре (kamradsmeshnyavy.bar/RiceHost.qml), здесь — мост к ним (тот же brute()).
+  Loader {
+    id: caeBridge
+    active: root.rice === "caelestia"
+    source: "file://" + Quickshell.env("HOME") + "/.local/share/omarchy-caelestia/shell/CaeBridge.qml"
+    onStatusChanged: if (status === Loader.Error) console.warn("widgets: Caelestia не загрузилась — bash install.sh в omarchy-rices")
+  }
+  function cae(name) { return root.rice === "caelestia" && caeBridge.item ? caeBridge.item.call(name) : false }
   // его апплет вместо нашей панели: true — забрал (стиль bruteon и хост загружен)
   function brute(how, name) {
+    if (root.rice === "caelestia") return cae(name)
     if (root.rice !== "bruteon" || !bruteonHost.item) return false
     return bruteonHost.item[how](name)
   }
