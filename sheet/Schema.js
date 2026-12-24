@@ -14,7 +14,7 @@ var LAYOUT = {
     home: [["Home screen"], ["Desktop widgets"]],
     deck: [["Deck"]],
     bar: [["Tray"], ["Window title"]],
-    look: [["Wallpaper look"], ["HEX"]],
+    look: [["Wallpaper look"], ["HEX", "Wired"]],
     idle: [["Idle"]],
     shell: [["Parts of the rice"], ["Pickers and screens"]]
 }

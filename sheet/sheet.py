@@ -229,6 +229,11 @@ def state(keys):
     # Mono: ЭЛТ-шейдер терминала (omarchy-mono-crt) — у тем Mono
     mono = load_cmd(["omarchy-mono-crt", "get"]) or {}
     caps["mono"] = bool(mono.get("active"))
+    # Wired: режимы анимаций ASCII-обоев и полосы под баром (~/.config/omarchy/wired.json) — у райса Wired
+    caps["wired"] = cur_rice() == "wired"
+    wj = load(CFG / "wired.json", {}) or {}
+    values["wired.wallAnim"] = wj.get("wallAnim", "always")
+    values["wired.strip"] = wj.get("strip", "anim")
     # HEX: расшифровка, живые обои, звуки активности (~/.config/omarchy/hex.json) — у райса HEX
     caps["hex"] = cur_rice() == "hex"
     values.update({"hex." + k: v for k, v in (load(CFG / "hex.json", {}) or {}).items() if "hex." + k in keys})
@@ -472,6 +477,12 @@ def setv(pairs):
         elif k == "mono.crt":
             if v:
                 run("omarchy-mono-crt", str(v))
+        elif k in ("wired.wallAnim", "wired.strip"):
+            if v:
+                p = CFG / "wired.json"
+                d = load(p, {}) or {}
+                d[k.split(".", 1)[1]] = str(v)
+                p.write_text(json.dumps(d, indent=2) + "\n")
         elif k.startswith("hex."):
             d = load(CFG / "hex.json", {}) or {}
             if v is None:

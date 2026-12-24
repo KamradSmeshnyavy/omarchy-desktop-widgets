@@ -286,7 +286,8 @@ var PAGES = [
         id: "look", label: "Look", icon: "",
         sections: [
             section("Wallpaper look", [
-                choice("look.look", "Look", [opt("color", "Colour"), opt("mono", "Mono"), opt("dots", "Dots")]),
+                choice("look.look", "Look", [opt("color", "Colour"), opt("mono", "Mono"), opt("dots", "Dots"),
+                    opt("ascii", "ASCII"), opt("ascii-mono", "ASCII mono")]),
                 slider("look.pitch", "Dot size", 4, 32, 1, " px", { dflt: 10, when: { key: "look.look", ne: "color" } }),
                 slider("look.bright", "Light", 10, 100, 5, "%", { dflt: 100, when: { key: "look.look", ne: "color" } })
             ]),
@@ -301,6 +302,14 @@ var PAGES = [
                 choice("hex.activity", "Activity sounds", [opt("off", "Off", { dflt: true }), opt("events", "Events"), opt("net", "Traffic"),
                     opt("keys", "Keys"), opt("all", "Everything")], { cap: "hex" }),
                 slider("hex.activityVolume", "Sound volume", 0, 100, 10, "%", { dflt: 30, cap: "hex", when: { key: "hex.activity", ne: "off" } })
+            ]),
+            // Wired: когда играют ASCII-обои и полоса под баром (~/.config/omarchy/wired.json; замер: обои ≈ 1 Вт,
+            // полоса ≈ 0,6 Вт на весь ноутбук — остановленные показывают первый кадр)
+            section("Wired", [
+                choice("wired.wallAnim", "Animated wallpaper", [opt("always", "Always", { dflt: true }), opt("ac", "On AC power"),
+                    opt("empty", "Empty workspace"), opt("empty-ac", "Empty + AC"), opt("off", "Off")], { cap: "wired" }),
+                choice("wired.strip", "Strip under the bar", [opt("anim", "Animated", { dflt: true }), opt("still", "Still"),
+                    opt("off", "Hidden")], { cap: "wired" })
             ])
         ]
     },
