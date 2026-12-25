@@ -564,28 +564,12 @@ def do(what, args):
     elif what == "save" and v.strip():
         # его «save as»: снимок Customizer под этим именем (без диалогов zenity)
         code = ("import sys; sys.path.insert(0, sys.argv[1]); from customizer import apply_ops, state; import os\n"
-                "slug = apply_ops._slug(sys.argv[2]) or 'preset'\n"
+                "slug = apply_ops._slug(sys.argv[2]).strip('-') or 'preset-' + apply_ops._now('%Y%m%d-%H%M%S')\n"   # имя не латиницей
                 "os.makedirs(state.USER_PRESETS, exist_ok=True)\n"
                 "apply_ops.snapshot(state.USER_PRESETS / (slug + '.json'), sys.argv[2], '')\n"
+                "apply_ops.tag_rice(state.USER_PRESETS / (slug + '.json'))\n"   # райс и цвета живых тем
                 "state.ACTIVE_PRESET.write_text(slug + '\\n')")
         run("/usr/bin/python3", "-I", "-c", code, str(CZ.parent), v.strip())
-        # профиль райса: пометить райсом; у Retro CRT с цветами crt-live — состояние и сборка (тема собирается заново)
-        slug = re.sub(r"[^a-z0-9_-]", "", v.strip().lower().replace(" ", "-")) or "preset"
-        f = USER_PRESETS / f"{slug}.json"
-        d = load(f, {})
-        rid = cur_rice()
-        if d and rid:
-            d["rice"] = rid
-            if d.get("theme") == "crt-live":
-                d["crtState"] = load_cmd(["omarchy-crt-colors", "--dump"]) or {}
-                d["build"] = ["omarchy-crt-colors", "--state", "{preset}"]
-            elif str(d.get("theme") or "").endswith("-accent"):
-                d["accentState"] = load_cmd(["omarchy-rice-accent", "dump"]) or {}
-                d["build"] = ["omarchy-rice-accent", "--state", "{preset}"]
-            elif d.get("theme") == "modern-live":
-                d["modernState"] = load_cmd(["omarchy-modern-colors", "--dump"]) or {}
-                d["build"] = ["omarchy-modern-colors", "--state", "{preset}"]
-            write(f, d)
 
 
 def main():
