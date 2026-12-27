@@ -51,6 +51,8 @@ Item {
     quoteAnchor: "bottom-right",
     weather: false,             // погода карточкой (WeatherWidget; город — weatherCity)
     weatherAnchor: "right",
+    gdFigure: "core",           // Guardian: фигура в центре Super+M — core, emblem, laptop
+    gdHud: "empty",             // Guardian: HUD на столе — empty (только на пустом), always, off
     playerStyle: "auto",        // вид панели плеера (Super+Alt+M): auto — по райсу
     playerLyrics: true,         // текст песни в плеере (lrclib.net: уходят исполнитель, название, длина); false — не искать
     photo: false,               // фото-рамка (PhotoWidget): папка photoDir или текущие обои
@@ -176,7 +178,9 @@ Item {
     "mono":      { settingsSkin: "mono", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "mono", powerStyle: "edge", clipboardPanel: "stock" },
     "wired":     { settingsSkin: "wired", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "wired", powerStyle: "edge", clipboardPanel: "stock" },
     // HEX: Super+M — консоль в духе msfconsole (menus/MenuHx.qml)
-    "hex":       { settingsSkin: "hex", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "hex", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "tree" }
+    "hex":       { settingsSkin: "hex", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "hex", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "tree" },
+    // Guardian: Super+M — экран персонажа Destiny 2 (menus/MenuGd.qml), обзор столов — комплекты (OverviewGd.qml)
+    "guardian":  { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "guardian", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "loadouts" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -220,8 +224,8 @@ Item {
   })
   readonly property bool anyFree: widgetNames.some(function(n) { return flag(n) && String(value(n + "Anchor")) === "free" })
   // desktopWidgets = false — обычные (на якорях) виджеты не показываются; свободные, которые
-  // расставили руками, остаются.
-  readonly property bool deskOff: value("desktopWidgets") === false
+  // расставили руками, остаются. HUD Guardian занимает их углы, поэтому с ним — так же.
+  readonly property bool deskOff: value("desktopWidgets") === false || (rice === "guardian" && value("gdHud") !== "off")
 
   // Слить ключи в widgets.json (тот же файл правит Customizer — пишем всё содержимое разом).
   function saveKeys(obj) {
@@ -297,6 +301,7 @@ Item {
   readonly property string widgetMode: String(value("widgetStyle"))
   readonly property bool dotmatrixWidgets: widgetMode === "dotmatrix" || (widgetMode === "style" && DotMatrix.Finish.dotmatrix)
   readonly property bool styledWidgets: widgetMode === "style" && !DotMatrix.Finish.dotmatrix
+  readonly property bool gdDash: String(value("dashStyle")) === "guardian"
   readonly property bool dotmatrixDash: String(value("dashStyle")) === "dotmatrix"
 
   property string uiLang: ""
@@ -376,7 +381,7 @@ Item {
   property var levels: []
   // cava нужна визуализатору, дашборду и плитке cava домашнего экрана (пока он виден).
   readonly property bool homeCava: homeAny && String(value("homeLayout")) === "glyph" && /(^|[\s,])cava([\s,]|$)/.test(String(value("homeWidgets")))
-  readonly property bool cavaWanted: (flag("visualizer") || dashboardOpen || playerOpen || homeCava || (flag("media") && ["yami", "bruteon"].indexOf(String(value("mediaStyle"))) !== -1))
+  readonly property bool cavaWanted: (flag("visualizer") || dashboardOpen || playerOpen || playerFull || homeCava || (flag("media") && ["yami", "bruteon"].indexOf(String(value("mediaStyle"))) !== -1))
     && (playing || flag("visualizerIdle"))
   readonly property string cavaConfig: [
     "[general]", "bars = " + bars, "framerate = 30", "sleep_timer = 2",
@@ -816,6 +821,11 @@ Item {
   MenuShell { host: root; kind: "wired"; source: Qt.resolvedUrl("menus/MenuWired.qml"); dim: 0.35 }
   // HEX: консоль — модули, show options, приглашение (menus/MenuHx.qml)
   MenuShell { host: root; kind: "hex"; source: Qt.resolvedUrl("menus/MenuHx.qml"); dim: 0.4 }
+  // Guardian: экран персонажа (menus/MenuGd.qml), Директор (DashGd.qml), HUD на столе (GdHud.qml), осмотр трека (GdInspect.qml)
+  MenuShell { host: root; kind: "guardian"; source: Qt.resolvedUrl("menus/MenuGd.qml"); dim: 0.5 }
+  LazyLoader { active: root.gdDash; DashGd { host: root } }
+  LazyLoader { active: root.rice === "guardian" && root.value("gdHud") !== "off"; GdHud { host: root } }
+  LazyLoader { active: playerHost.style === "guardian"; GdInspect { host: root; card: playerHost } }
   // плеер райса по Super+Alt+M (playerStyle)
   PlayerHost { id: playerHost; host: root }
   PlayerFull { host: root; card: playerHost }
@@ -875,6 +885,12 @@ Item {
   LazyLoader {
     active: root.overviewOpen && root.value("overviewStyle") === "tree"
     OverviewHx { host: root }
+  }
+
+  // loadouts — «Комплекты» Destiny 2: столы плитками стихий, превью, окна (Guardian, OverviewGd.qml)
+  LazyLoader {
+    active: root.overviewOpen && root.value("overviewStyle") === "loadouts"
+    OverviewGd { host: root }
   }
 
   // voyage — звёздная карта elifouts (voyage/Voyage.qml) как у него: живёт, пока идёт взлёт / полёт / посадка; повторный

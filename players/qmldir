@@ -20,3 +20,4 @@ PlayerAng PlayerAng.qml
 PlayerMono PlayerMono.qml
 PlayerWired PlayerWired.qml
 PlayerHx PlayerHx.qml
+PlayerGd PlayerGd.qml

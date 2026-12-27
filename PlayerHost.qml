@@ -16,7 +16,7 @@ PanelWindow {
 
   // вид: playerStyle из widgets.json, auto — по райсу (style.json «rice» / «id»), без райса — surface (цвета темы)
   readonly property var files: ({
-    hex: "players/PlayerHx.qml",
+    hex: "players/PlayerHx.qml", guardian: "players/PlayerGd.qml",
     unit3: "players/PlayerUnit3.qml", bruteon: "players/PlayerBruteon.qml", cozytile: "players/PlayerCozytile.qml",
     rumda: "players/PlayerRumda.qml", surface: "players/PlayerSurface.qml", yami: "players/PlayerYami.qml",
     dotmatrix: "players/PlayerDots.qml", glyph: "players/PlayerDots.qml", vitreus: "players/PlayerVitreus.qml",

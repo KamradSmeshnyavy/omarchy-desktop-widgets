@@ -13,7 +13,7 @@ Scope {
   id: root
   required property var host
   required property var card
-  readonly property bool open: host.playerFull
+  readonly property bool open: host.playerFull && card.style !== "guardian"   // у Guardian свой экран — GdInspect.qml
   readonly property var player: host.trackPlayer
   readonly property var lyrics: host.lyrics
   readonly property color themeFg: host.foreground

@@ -29,6 +29,13 @@ Flickable {
   property string textOn: ""
   property string textOff: ""
   property string bar: "fill"
+  // подписи на языке меню: { "saved": "сохранена", … }; пусто — как есть. Начало строки («password for ») — тоже ключ
+  property var words: ({})
+  function say(t) {
+    if (words[t] !== undefined) return words[t]
+    for (var w in words) if (/ $/.test(w) && t.indexOf(w) === 0) return words[w] + t.slice(w.length).replace("(empty — open network)", words["(empty — open network)"] || "(empty — open network)")
+    return t
+  }
   readonly property var st: md ? md.st : null
 
   // состояние внутри раздела
@@ -81,6 +88,7 @@ Flickable {
     property bool toggle: false
     property bool more: false      // «›» справа — отдельная цель (мышь и клавиатура)
     property bool danger: false
+    property bool raw: false       // хвост показать как есть: там пароль сети
     signal hit()
     signal moreHit()
     width: sb.width - 4; height: sb.rowH
@@ -91,10 +99,10 @@ Flickable {
     }
     Text {
       x: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 24 - tl.implicitWidth - (ln.more ? sb.rowH : 0) - 12
-      elide: Text.ElideRight; text: (ln.toggle ? (ln.on ? sb.textOn : sb.textOff) : "") + ln.text
+      elide: Text.ElideRight; text: (ln.toggle ? (ln.on ? sb.textOn : sb.textOff) : "") + sb.say(ln.text)
       color: ln.on ? sb.litInk : sb.ink; opacity: ln.danger && !ln.on ? 0.85 : 1; font.family: sb.font; font.pixelSize: sb.size; font.underline: ln.danger
     }
-    Text { id: tl; anchors.right: parent.right; anchors.rightMargin: ln.more ? sb.rowH + 4 : 12; anchors.verticalCenter: parent.verticalCenter; text: ln.tail; color: ln.on ? sb.litInk : sb.dim; font.family: sb.font; font.pixelSize: sb.size - 1 }
+    Text { id: tl; anchors.right: parent.right; anchors.rightMargin: ln.more ? sb.rowH + 4 : 12; anchors.verticalCenter: parent.verticalCenter; text: ln.raw ? ln.tail : sb.say(ln.tail); color: ln.on ? sb.litInk : sb.dim; font.family: sb.font; font.pixelSize: sb.size - 1 }
     HoverHandler { id: lh; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: ln.hit() }
     Item {
@@ -112,10 +120,12 @@ Flickable {
     property string k: ""
     property string v: ""
     width: sb.width - 4; height: Math.max(sb.rowH - 12, vt.implicitHeight + 6)
-    Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: parent.k; color: sb.dim; font.family: sb.font; font.pixelSize: sb.size - 1 }
+    Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: sb.say(parent.k); color: sb.dim; font.family: sb.font; font.pixelSize: sb.size - 1 }
     Text { id: vt; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width * 0.68); horizontalAlignment: Text.AlignRight; wrapMode: Text.WrapAnywhere; text: parent.v || "—"; color: sb.ink; font.family: sb.font; font.pixelSize: sb.size - 1 }
   }
   component Head: Text {
+    property string label: ""
+    text: sb.say(label)
     x: 4; topPadding: 6; color: sb.dim; font.family: sb.font; font.pixelSize: sb.size - 1
   }
   // поле ввода: Enter — accepted(text), Esc — cancelled; с клавиатуры — Enter на поле ставит в него курсор
@@ -144,7 +154,7 @@ Flickable {
       Keys.onEscapePressed: { text = ""; sb.forceActiveFocus(); fd.cancelled() }
       // ↑ / ↓ / Tab — уйти из поля, клавиша идёт дальше к KeyNav
       Keys.onPressed: function(e) { if (e.key === Qt.Key_Up || e.key === Qt.Key_Down || e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { sb.forceActiveFocus(); e.accepted = false } }
-      Text { visible: !parent.text.length; text: fd.placeholder; color: sb.dim; font: parent.font }
+      Text { visible: !parent.text.length; text: sb.say(fd.placeholder); color: sb.dim; font: parent.font }
     }
     MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: ti.forceActiveFocus(); property bool kbdNav: false }
   }
@@ -159,7 +169,7 @@ Flickable {
     function kbdPress() { sl.moved(sl.value > 0 ? 0 : 0.5) }
     function kbdAdjust(d) { sl.moved(Math.max(0, Math.min(1, sl.value + d * 0.05))) }
     width: sb.width - 4; height: sb.rowH + 22
-    Text { x: 4; text: sl.label + " " + Math.round(sl.value * 100) + "%"; color: sb.ink; font.family: sb.font; font.pixelSize: sb.size }
+    Text { x: 4; text: sb.say(sl.label) + " " + Math.round(sl.value * 100) + "%"; color: sb.ink; font.family: sb.font; font.pixelSize: sb.size }
     Rectangle {
       visible: sb.bar === "fill"
       y: 22; width: parent.width; height: sb.rowH - 14; radius: sb.radius; color: sb.field; border.width: Math.max(1, sb.rowBorder); border.color: sb.line
@@ -223,7 +233,7 @@ Flickable {
       }
     }
     // сохранённые вне зоны
-    Head { visible: col.wl && !sb.hiddenForm && outRep.count > 0; text: "saved · out of range" }
+    Head { visible: col.wl && !sb.hiddenForm && outRep.count > 0; label: "saved · out of range" }
     Repeater {
       id: outRep
       model: {
@@ -266,7 +276,7 @@ Flickable {
       onHit: sb.detailActive ? sb.md.disconnectWifi(sb.detailSsid) : sb.md.connectWifi(sb.detailSsid, "") }
     Line { visible: col.wd; toggle: true; text: "auto-connect"; on: sb.info["connection.autoconnect"] === "yes"; tail: on ? "on" : "off"
       onHit: sb.md.setAutoconnect(sb.detail, !on) }
-    Head { visible: col.wd; text: "dns" + (sb.detailActive ? " · applies now" : "") }
+    Head { visible: col.wd; label: "dns" + (sb.detailActive ? " · applies now" : "") }
     Repeater {
       model: col.wd && sb.md ? sb.md.dnsPresets : []
       Line {
@@ -283,9 +293,9 @@ Flickable {
       placeholder: sb.md && sb.md.presetOf(sb.info) === "" && sb.md.dnsOf(sb.info) !== "" ? "custom: " + sb.md.dnsOf(sb.info) : "custom dns, e.g. 1.1.1.1 9.9.9.9  (enter — apply)"
       onAccepted: function(t) { if (t.trim().length) sb.md.setDns(sb.detail, t); text = "" }
     }
-    Head { visible: col.wd; text: "password" }
+    Head { visible: col.wd; label: "password" }
     Line { visible: col.wd && sb.info["802-11-wireless-security.key-mgmt"] !== undefined && sb.info["802-11-wireless-security.key-mgmt"] !== ""
-      text: "show password"; tail: sb.md && sb.md.psk !== "" ? sb.md.psk : "hidden"; onHit: sb.md.psk !== "" ? sb.md.psk = "" : sb.md.showPassword(sb.detail) }
+      text: "show password"; raw: !!sb.md && sb.md.psk !== ""; tail: sb.md && sb.md.psk !== "" ? sb.md.psk : "hidden"; onHit: sb.md.psk !== "" ? sb.md.psk = "" : sb.md.showPassword(sb.detail) }
     Field {
       visible: col.wd; password: true; placeholder: "new password  (enter — save and connect)"
       onAccepted: function(t) { if (t.length) sb.md.connectWifi(sb.detailSsid, t); text = "" }
@@ -321,7 +331,7 @@ Flickable {
     Slider { visible: sb.page === "audio"; label: "volume"; value: sb.st ? sb.st.vol : 0; onMoved: function(v) { sb.st.setVol(v) } }
     Line { visible: sb.page === "audio"; toggle: true; text: "microphone"; on: !!sb.st && !sb.st.micMuted; tail: sb.st && sb.st.micMuted ? "muted" : "on"; onHit: sb.st.toggleMic() }
     Slider { visible: sb.page === "audio"; label: "mic level"; value: sb.st ? sb.st.micVol : 0; onMoved: function(v) { sb.st.setMic(v) } }
-    Head { visible: sb.page === "audio"; text: "output" }
+    Head { visible: sb.page === "audio"; label: "output" }
     Repeater {
       model: sb.page === "audio" && sb.md ? sb.md.sinks : []
       Line {
@@ -331,7 +341,7 @@ Flickable {
         onHit: sb.md.setSink(modelData)
       }
     }
-    Head { visible: sb.page === "audio" && sb.md && sb.md.sources.length > 0; text: "input" }
+    Head { visible: sb.page === "audio" && sb.md && sb.md.sources.length > 0; label: "input" }
     Repeater {
       model: sb.page === "audio" && sb.md ? sb.md.sources : []
       Line {
