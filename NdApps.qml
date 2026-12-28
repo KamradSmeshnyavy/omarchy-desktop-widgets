@@ -91,6 +91,7 @@ Item {
     if (c === ";") cross.turn("clip", rest)
     else if (c === "@") cross.turn("over", rest)
     else if (c === ":") { cross.close(); Quickshell.execDetached(["hyprctl", "eval", "if NodesBridge then NodesBridge.at('emoji') end"]) }
+    else if (c === "/") { cross.close(); Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.menu", JSON.stringify(rest ? { menu: "root", filter: rest } : { menu: "root" })]) }
     else if (c === "!" || c === ">" || c === "?") { var q = query; cross.close(); Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.menu", JSON.stringify({ menu: "root", filter: q })]) }
   }
 

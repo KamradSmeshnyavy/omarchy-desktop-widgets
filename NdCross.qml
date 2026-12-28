@@ -586,6 +586,7 @@ Scope {
         if (arrows[e.key] !== undefined) root.move(arrows[e.key])
         else if (e.key === Qt.Key_Tab) root.tab(1)
         else if (e.key === Qt.Key_Backtab) root.tab(-1)
+        else if (e.key === Qt.Key_Space && root.focused && root.focused.icon !== undefined) root.press(true)   // значок трея: пробел — его меню, Enter — его окно
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) root.press((e.modifiers & Qt.ShiftModifier) !== 0)
         else if (e.key === Qt.Key_Menu) root.press(true)
         else if (e.key === Qt.Key_Escape) root.goBack()

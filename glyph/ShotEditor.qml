@@ -178,7 +178,7 @@ Scope {
                         y: (index > 1 ? frame.height : 0) - 6
                         width: 12
                         height: 12
-                        radius: 6
+                        radius: GTheme.nd ? 0 : 6
                         color: GTheme.fg
                     }
                 }
@@ -228,7 +228,7 @@ Scope {
                                 anchors.centerIn: parent
                                 width: 26
                                 height: 26
-                                radius: 13
+                                radius: GTheme.nd ? 0 : 13
                                 color: "transparent"
                                 border { width: 1.5; color: index === root.ink ? GTheme.fg : "transparent" }
                             }
@@ -236,7 +236,7 @@ Scope {
                                 anchors.centerIn: parent
                                 width: 16
                                 height: 16
-                                radius: 8
+                                radius: GTheme.nd ? 0 : 8
                                 color: modelData
                                 border { width: 1; color: GTheme.s3 }
                             }
@@ -255,7 +255,7 @@ Scope {
                                 anchors.centerIn: parent
                                 width: modelData + 4
                                 height: width
-                                radius: width / 2
+                                radius: GTheme.nd ? 0 : width / 2
                                 color: index === root.size ? GTheme.fg : GTheme.mute
                                 Behavior on color { ColorAnimation { duration: GTheme.t } }
                             }
@@ -282,7 +282,7 @@ Scope {
     component Sep: Item {
         width: 18
         height: 36
-        Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: GTheme.mute }
+        Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: GTheme.nd ? 0 : 2; color: GTheme.mute }
     }
 
     // одна метка в пикселях снимка

@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 
 // Звуки Nodes внутри его окон: tick — шаг по строкам и плиткам, toggle — нажатие, menu и close — центр открыт и закрыт.
-// Звучат, только если в Customizer → Звуки включены звуки и выбран пакет nodes; проигрывает общий omarchy-sound.
+// Звучат, только если в Customizer → Звуки включены звуки и выбран пакет nodes или nodes-video; проигрывает общий omarchy-sound.
 Item {
   id: root
   visible: false
@@ -20,6 +20,6 @@ Item {
     path: Quickshell.env("HOME") + "/.config/omarchy/sounds.json"
     watchChanges: true; printErrors: false
     onFileChanged: reload()
-    onLoaded: { try { var s = JSON.parse(text()); root.packed = s.sounds !== false && s.soundPack === "nodes" } catch (e) { root.packed = false } }
+    onLoaded: { try { var s = JSON.parse(text()); root.packed = s.sounds !== false && /^nodes(-|$)/.test(String(s.soundPack)) } catch (e) { root.packed = false } }
   }
 }

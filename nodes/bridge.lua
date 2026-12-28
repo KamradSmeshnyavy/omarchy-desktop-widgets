@@ -11,7 +11,7 @@
 --   nd win <экран> x y w h      активное окно;  nd win none — отмечать нечего
 --   nd drag move|resize <экран> x y w h;  nd drag end
 --   nd ring x y;  nd ring end
---   nd tabs <экран> <стол> <scratchpad|-> <окон в прокрутке> <какое из них активно> <стол>,<окон>,<s — прокрутка|d>|…
+--   nd tabs <экран> <стол> <scratchpad|-> <окон в прокрутке> <какое из них активно> <стол>,<окон>,<s — прокрутка|d><f — выбрано плавающее окно>|…
 --     (scratchpad — «@имя»; пустые столы не перечислены)
 --   nd game on|off               ответ на NodesBridge.game()
 --   nd key type|gap|back;  nd key mod <МОД+…>;  nd key press <МОД+…+КЛАВИША>    показ клавиш (keys = true)
@@ -79,7 +79,7 @@ local function tabs()
 	for _, w in ipairs(hl.get_workspaces()) do
 		local s = rolls(w)
 		if (w.windows > 0 or s) and (w.special or (w.id or 0) > 0) then
-			list[#list + 1] = string.format("%s,%d,%s", w.special and "@" .. word(w.name) or w.id, w.windows, s and "s" or "d")
+			list[#list + 1] = string.format("%s,%d,%s", w.special and "@" .. word(w.name) or w.id, w.windows, (s and "s" or "d") .. (w.last_window and w.last_window.floating and "f" or ""))
 		end
 	end
 	list = #list > 0 and table.concat(list, "|") or "-"

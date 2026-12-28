@@ -838,6 +838,7 @@ Item {
   }
 
   // Shot — скриншот из glyph-rice (glyph/Shot.qml): прицел над замёрзшим кадром, лупа, запись, редактор
+  Binding { target: Glyph.GTheme; property: "nd"; value: root.rice === "nodes" }   // у Nodes снимок экрана — с уголками и линиями
   Glyph.Shot { id: glyphShot }
   // Clip — буфер обмена glyph-rice; GlyphPower — меню выключения glyph (powerStyle: "glyph")
   Glyph.Clip { id: glyphClip; screen: root.focusedScreen }

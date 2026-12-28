@@ -10,7 +10,7 @@ Rectangle {
 
     width: lb.width + 32
     height: 36
-    radius: 18
+    radius: GTheme.nd ? 0 : 18
     color: on ? GTheme.fg : "transparent"
     Behavior on color { ColorAnimation { duration: GTheme.t } }
 

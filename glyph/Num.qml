@@ -7,7 +7,7 @@ import QtQuick
 Text {
     textFormat: Text.PlainText
     readonly property real lead: -0.175 * font.pixelSize
-    font { family: GTheme.dot; pixelSize: 44; weight: Font.Black; variableAxes: ({ "ROND": 100, "wght": 900 }) }
+    font { family: GTheme.dot; pixelSize: 44; weight: GTheme.nd ? Font.Normal : Font.Black; variableAxes: GTheme.nd ? ({}) : ({ "ROND": 100, "wght": 900 }) }
     topPadding: lead
     bottomPadding: lead
     color: GTheme.fg

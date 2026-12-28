@@ -10,7 +10,9 @@ QtObject {
   readonly property bool light: luma(bg) > 0.5
   function luma(c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b }
   function mix(a, b, k) { return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1) }
-  readonly property color s1: mix(bg, fg, 0.06)
+  property bool nd: false            // райс Nodes: квадратные плашки с уголками, линии вместо точек (ставит Widgets.qml)
+  readonly property var nb: ({ ink: fg, line: s3, box: s1 })
+  readonly property color s1: nd ? mix(bg, light ? Qt.color("#ffffff") : Qt.color("#000000"), 0.45) : mix(bg, fg, 0.06)
   readonly property color s2: mix(bg, fg, 0.11)
   readonly property color s3: mix(bg, fg, 0.2)
   readonly property color mute: mix(bg, fg, 0.36)
@@ -21,8 +23,8 @@ QtObject {
   function hexOf(c) { return c.toString().slice(1, 7).toUpperCase() }
   readonly property color glow: light ? Qt.rgba(0, 0, 0, 0.3) : Qt.rgba(1, 1, 1, 0.6)
 
-  readonly property string dot: "Doto"
-  readonly property string mono: "Space Mono"
+  readonly property string dot: nd ? "Share Tech Mono" : "Doto"
+  readonly property string mono: nd ? "Share Tech Mono" : "Space Mono"
   // glide: ease-out-quart без перелёта
   readonly property var glide: [0.25, 1, 0.5, 1, 1, 1]
   readonly property int t: 350

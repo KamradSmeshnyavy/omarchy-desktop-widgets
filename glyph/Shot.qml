@@ -4,6 +4,8 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import ".." as W
+import qs.Commons as Commons
 
 
 
@@ -198,9 +200,22 @@ Scope {
                 width: root.sel.width
                 height: root.sel.height
 
-                Rectangle { anchors.fill: parent; color: "transparent"; border { width: 1; color: GTheme.fg } }
+                Rectangle { visible: !GTheme.nd; anchors.fill: parent; color: "transparent"; border { width: 1; color: GTheme.fg } }
+                // Nodes: стороны рамки продолжены до краёв экрана, на их концах — координаты, по углам — уголки
+                Item {
+                    visible: GTheme.nd
+                    anchors.fill: parent
+                    component Ray: Rectangle { color: GTheme.fg; opacity: 0.28 }
+                    Ray { y: -vf.y; width: 1; height: stage.height }
+                    Ray { x: vf.width - 1; y: -vf.y; width: 1; height: stage.height }
+                    Ray { x: -vf.x; width: stage.width; height: 1 }
+                    Ray { x: -vf.x; y: vf.height - 1; width: stage.width; height: 1 }
+                    Lb { x: 8; y: 10 - vf.y; px: 11; text: "x " + Math.round(vf.x * root.s) }
+                    Lb { x: 10 - vf.x; y: 6; px: 11; text: "y " + Math.round(vf.y * root.s) }
+                    W.NdBox { anchors.fill: parent; color: "transparent"; pal: GTheme.nb; arm: Math.min(30, vf.width / 3, vf.height / 3); thick: 3 }
+                }
                 Repeater {
-                    model: 2
+                    model: GTheme.nd ? 0 : 2
                     Item {
                         required property int index
                         anchors.fill: parent
@@ -209,7 +224,7 @@ Scope {
                     }
                 }
                 Repeater {
-                    model: 4
+                    model: GTheme.nd ? 0 : 4
                     Rectangle {
                         required property int index
                         x: (index % 2 ? vf.width : 0) - 6
@@ -275,15 +290,16 @@ Scope {
                     Connections { target: loupe; function onPxChanged() { picker.requestPaint(); } function onPyChanged() { picker.requestPaint(); } }
                 }
 
-                Rectangle { x: 6; y: 6; width: 168; height: 168; radius: 84; color: GTheme.bg }
+                Rectangle { x: 6; y: 6; width: 168; height: 168; radius: GTheme.nd ? 0 : 84; color: GTheme.bg }
                 // 13 × 13 пикселей; сетка точек совпадает с пикселями: центр — середина 7-й клетки
                 Item {
                     x: 12
                     y: 12
                     width: 13 * loupe.zoom
                     height: 13 * loupe.zoom
-                    layer.enabled: true
-                    layer.effect: Dm { step: loupe.zoom; circle: true }
+                    layer.enabled: !GTheme.nd   // у Nodes пиксели квадратные, как есть
+                    clip: true
+                    layer.effect: Dm { step: loupe.zoom; circle: !GTheme.nd }
                     Image {
                         source: frozenImg.source
                         cache: false
@@ -294,16 +310,17 @@ Scope {
                         y: (6 - loupe.py) * loupe.zoom
                     }
                 }
-                Rectangle { x: 80; y: 80; width: 20; height: 20; radius: 10; color: "transparent"; border { width: 1.5; color: GTheme.fg } }
-                Ring { width: 180; height: 180; n: 48; dot: 3 }
+                Rectangle { x: 80; y: 80; width: 20; height: 20; radius: GTheme.nd ? 0 : 10; color: "transparent"; border { width: 1.5; color: GTheme.nd ? Commons.Color.accent : GTheme.fg } }
+                W.NdBox { visible: GTheme.nd; x: 4; y: 4; width: 172; height: 172; color: "transparent"; pal: GTheme.nb; arm: 14 }
+                Ring { visible: !GTheme.nd; width: 180; height: 180; n: 48; dot: 3 }
 
                 ShotPill {
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
                     height: 44
-                    pad: 18
-                    spacing: 12
-                    Num { anchors.verticalCenter: parent.verticalCenter; text: `${Math.round(root.mx * root.s)} · ${Math.round(root.my * root.s)}`; font.pixelSize: 26 }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: 6; color: picker.hex; border { width: 1; color: GTheme.s3 } }
+                    pad: GTheme.nd ? 10 : 18
+                    spacing: GTheme.nd ? 8 : 12
+                    Num { anchors.verticalCenter: parent.verticalCenter; text: `${Math.round(root.mx * root.s)} · ${Math.round(root.my * root.s)}`; font.pixelSize: GTheme.nd ? 18 : 26 }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: GTheme.nd ? 0 : 6; color: picker.hex; border { width: 1; color: GTheme.s3 } }
                     Lb { anchors.verticalCenter: parent.verticalCenter; text: picker.hex; px: 11 }
                 }
             }
@@ -344,7 +361,7 @@ Scope {
                             onClicked: root.mode = index
                         }
                     }
-                    Item { width: 18; height: 36; Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: GTheme.mute } }
+                    Item { width: 18; height: 36; Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: GTheme.nd ? 0 : 2; color: GTheme.mute } }
                     ShotChip {
                         text: root.delay ? `${root.delays[root.delay]}s` : "timer"
                         on: root.delay > 0
@@ -392,7 +409,7 @@ Scope {
                 height: root.shotRect.height + o * 2
                 color: root.shotRec ? "transparent" : GTheme.fade(GTheme.fg, 0.12)
                 border { width: 2; color: root.shotRec ? GTheme.accent : GTheme.fg }
-                layer.enabled: fired.visible && !root.shotRec
+                layer.enabled: fired.visible && !root.shotRec && !GTheme.nd
                 layer.effect: MultiEffect {
                     shadowEnabled: true
                     shadowColor: GTheme.glow
@@ -401,6 +418,18 @@ Scope {
                     shadowHorizontalOffset: 0
                     shadowVerticalOffset: 0
                 }
+            }
+
+            // Nodes: от снятой области к карточке тянется линия с квадратом на конце
+            Item {
+                visible: GTheme.nd && !root.shotRec
+                opacity: card.t
+                readonly property real ax: root.shotRect.x + root.shotRect.width / 2
+                readonly property real ay: Math.min(root.shotRect.y + root.shotRect.height, fstage.height)
+                readonly property real by: Math.max(card.y + card.height / 2, 0)
+                Rectangle { x: parent.ax; y: Math.min(parent.ay, parent.by); width: 1; height: Math.abs(parent.by - parent.ay) * card.t; color: GTheme.fg; opacity: 0.6 }
+                Rectangle { x: Math.min(parent.ax, card.x); y: parent.by; width: Math.max(0, card.x - parent.ax) * card.t; height: 1; color: GTheme.fg; opacity: 0.6 }
+                Rectangle { visible: card.x > parent.ax; x: card.x - 4; y: parent.by - 4; width: 9; height: 9; color: Commons.Color.accent }
             }
 
             // карточка: Surface, скругление 40, снимок со скруглением 24 — концентрично
@@ -413,9 +442,10 @@ Scope {
                 opacity: t
                 width: 360
                 height: col.height + 32
-                radius: 40
+                radius: GTheme.nd ? 0 : 40
                 color: GTheme.s1
                 border { width: 1; color: GTheme.s2 }
+                W.NdBox { visible: GTheme.nd; anchors.fill: parent; pal: GTheme.nb; arm: 18 }
 
                 Column {
                     id: col
@@ -445,7 +475,7 @@ Scope {
                     }
                     Lb { x: 8; text: "copied · click to edit"; px: 10; color: GTheme.mute }
                 }
-                Rectangle { id: thumbMask; width: 328; height: 184; radius: 24; visible: false; layer.enabled: true }
+                Rectangle { id: thumbMask; width: 328; height: 184; radius: GTheme.nd ? 0 : 24; visible: false; layer.enabled: true }
 
                 TapHandler { onTapped: { fx.stop(); fired.visible = false; editor.open(root.shot, root.scr); } }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -471,6 +501,7 @@ Scope {
         fillMode: Image.Tile
         horizontalAlignment: Image.AlignLeft
         verticalAlignment: Image.AlignTop
-        source: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><circle cx="4" cy="4" r="1.2" fill="#${GTheme.hexOf(GTheme.fg)}"/></svg>`)
+        Rectangle { visible: GTheme.nd; x: parent.width > parent.height ? 0 : 4; y: parent.width > parent.height ? 4 : 0; width: parent.width > parent.height ? parent.width : 1; height: parent.width > parent.height ? 1 : parent.height; color: GTheme.fg; opacity: 0.6 }
+        source: GTheme.nd ? "" : "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><circle cx="4" cy="4" r="1.2" fill="#${GTheme.hexOf(GTheme.fg)}"/></svg>`)
     }
 }

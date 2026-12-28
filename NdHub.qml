@@ -3,11 +3,13 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.UPower
 import Quickshell.Wayland
 
 // Режим узлов Nodes (на видео — «SHOW-OFF MODE»; здесь Super+U): посреди экрана HUB, от него точечными линиями с бегущей
 // искрой — панели AUDIO, CHRONO, курс валюты и HYDRO (сколько выпито воды). Панели носят мышью: линия идёт следом, панель
-// клонится, вода плещется; Shift+R — разложить как было. W — стакан, Shift+W — вернуть, пробел — пауза, Esc — закрыть.
+// клонится, вода плещется; Shift+R — разложить как было. E или щелчок по HUB — список панелей: что показывать (цифры 1–7);
+// ещё есть AGENTS (лимиты ИИ-агентов), SYSTEM и CALENDAR; × в шапке панели её убирает. W — стакан, Shift+W — вернуть, пробел — пауза, Esc — закрыть.
 // Открывают «nd hub toggle» и IPC `widgets hub`. Раскладка и вода — ~/.local/state/omarchy/nodes-hub.json.
 // Размеры — пиксели видео 1920×1080 от середины экрана. Всё движется, только пока режим открыт.
 Scope {
@@ -24,13 +26,15 @@ Scope {
   function setting(key, def) { var v = Number(host.value(key)); return isNaN(v) ? def : v }
   function two(n) { return n < 10 ? "0" + n : String(n) }
 
-  function show() { if (!on || open) return; screen = host.focusedScreen || Quickshell.screens[0]; today(); open = true }
+  function show() { if (!on || open) return; screen = host.focusedScreen || Quickshell.screens[0]; today(); picking = false; open = true }
   function close() { open = false }
   function command(what) {
     if (!on) return
     if (what === "water") { today(); drink() }
     else if (what === "undo") { today(); undo() }
     else if (what === "reset") reset()
+    else if (what === "panels") { show(); picking = !picking }
+    else if (what.indexOf("panel ") === 0 && names.indexOf(what.slice(6)) >= 0) flip(what.slice(6))
     else if (what === "close" || (open && what !== "open")) close()
     else show()
   }
@@ -49,7 +53,15 @@ Scope {
   onUpChanged: Quickshell.execDetached(["hyprctl", "eval", "if NodesBridge then NodesBridge.veil(" + up + ", 'hub') end"])
 
   // ── память: места панелей и вода ──
-  readonly property var homes: ({ audio: [-777, -42], hydro: [-502, -455], rate: [222, -293], chrono: [201, -38] })
+  readonly property var homes: ({ audio: [-777, -42], hydro: [-502, -455], rate: [222, -293], chrono: [201, -38], agents: [-190, -455], system: [510, -38], month: [-150, 104] })
+  // все панели по порядку клавиш; которых нет в off, те на экране
+  readonly property var names: ["chrono", "audio", "hydro", "rate", "agents", "system", "month"]
+  readonly property var labels: ({ chrono: ndPal.tr("CHRONO", "ВРЕМЯ"), audio: ndPal.tr("AUDIO", "МУЗЫКА"), hydro: ndPal.tr("HYDRO", "ВОДА"), rate: ndPal.tr("RATE", "КУРС"),
+    agents: ndPal.tr("AGENTS", "АГЕНТЫ"), system: ndPal.tr("SYSTEM", "СИСТЕМА"), month: ndPal.tr("CALENDAR", "КАЛЕНДАРЬ") })
+  property var off: ["system", "month"]
+  property bool picking: false
+  function has(n) { return off.indexOf(n) < 0 && (n !== "hydro" || goal > 0) }
+  function flip(n) { off = has(n) ? off.concat([n]) : off.filter(x => x !== n); save() }
   property var pos: ({})
   property var log: []             // стаканы за сегодня, мл
   property string day: ""
@@ -57,9 +69,9 @@ Scope {
     id: memo
     path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/nodes-hub.json"
     printErrors: false; blockLoading: true; atomicWrites: true
-    onLoaded: { try { var o = JSON.parse(text()); root.pos = o.pos || {}; root.day = o.day || ""; root.log = o.log || [] } catch (e) {} }
+    onLoaded: { try { var o = JSON.parse(text()); root.pos = o.pos || {}; root.day = o.day || ""; root.log = o.log || []; if (Array.isArray(o.off)) root.off = o.off } catch (e) {} }
   }
-  function save() { memo.setText(JSON.stringify({ pos: pos, day: day, log: log }) + "\n") }
+  function save() { memo.setText(JSON.stringify({ pos: pos, off: off, day: day, log: log }) + "\n") }
   function today() { var d = Qt.formatDate(new Date(), "yyyy-MM-dd"); if (d !== day) { day = d; log = [] } }
   function place(name, x, y) { var o = Object.assign({}, pos); o[name] = [Math.round(x), Math.round(y)]; pos = o }
   function reset() { pos = {}; save() }
@@ -76,7 +88,7 @@ Scope {
   property var rate: ({})
   onPairChanged: { rate = {}; if (open) ask.restart() }
   Timer { id: ask; interval: 30; onTriggered: { rater.running = false; rater.running = true } }
-  Timer { interval: 1800000; repeat: true; triggeredOnStart: true; running: root.open; onTriggered: ask.restart() }
+  Timer { interval: 1800000; repeat: true; triggeredOnStart: true; running: root.open && root.has("rate"); onTriggered: ask.restart() }
   Process {
     id: rater
     command: [String(Qt.resolvedUrl("nodes/rate.py")).replace("file://", "")].concat(root.pair)
@@ -93,12 +105,59 @@ Scope {
   readonly property var player: host.trackPlayer || null
   readonly property bool song: player !== null && String(player.trackTitle || "") !== ""
   readonly property bool sounds: song && player.isPlaying
-  NdSound { id: sound; wanted: root.open && root.sounds }
+  NdSound { id: sound; wanted: root.open && root.sounds && root.has("audio") }
   property real at: 0
   function clockIn() { at = player ? Number(player.position) || 0 : 0 }
   Timer { interval: 500; repeat: true; triggeredOnStart: true; running: root.open && root.song; onTriggered: root.clockIn() }
   readonly property real len: player ? Number(player.length) || 0 : 0
   function mmss(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + two(s % 60) }
+
+  // ── лимиты агентов: записи, которые ведёт Omarchy (omarchy-agent-usage-update); устарели — обновить ──
+  property var agents: []
+  property bool asked: false
+  Process {
+    id: usage
+    command: ["sh", "-c", 'd="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/agents/usage"\n'
+      + 'r() { jq -c -s "[.[] | select((.limits | length) > 0) | {id, name, tier: .tierLabel, limits, at: .limitsFetchedAt, stale: .limitsStale}]" "$d"/*.json 2>/dev/null || echo "[]"; }\n'
+      + 'r; if [ -z "$(find "$d" -name "*.json" -mmin -3 -print -quit 2>/dev/null)" ]; then omarchy-agent-usage-update --limits-only >/dev/null 2>&1; r; fi']
+    stdout: SplitParser { onRead: line => { try { root.agents = root.tidy(JSON.parse(line)); root.asked = true } catch (e) {} } }
+  }
+  Timer { interval: 240000; repeat: true; triggeredOnStart: true; running: root.open && root.has("agents"); onTriggered: usage.running = true }
+  function tidy(list) {
+    list.forEach(a => {
+      a.rows = (a.limits || []).filter(l => Number(l.percent) >= 0).map(l => {
+        var s = String(l.label || "").toLowerCase(), h = s.match(/(\d+)\s*-?\s*h/), end = new Date(String(l.resetsAt || "")).getTime()
+        var span = /month|30-day/.test(s) ? 30 : /week|7-day|seven/.test(s) ? 7 : 0
+        return { p: Number(l.percent), end: isFinite(end) ? end : 0, tag: span ? span + ndPal.tr("D", "Д") : h ? h[1] + ndPal.tr("H", "Ч") : "KEY",
+          full: span === 30 ? ndPal.tr("MONTH", "МЕСЯЦ") : span === 7 ? ndPal.tr("WEEK", "НЕДЕЛЯ") : h ? ndPal.tr("SESSION", "СЕССИЯ") : ndPal.tr("KEY", "КЛЮЧ") }
+      }).slice(0, 2)
+      a.top = a.rows.reduce((m, r) => !m || r.p > m.p ? r : m, null)
+    })
+    return list.filter(a => a.rows.length).sort((a, b) => b.top.p - a.top.p || (a.name < b.name ? -1 : 1)).slice(0, 5)
+  }
+  function used(r) { return r.end && r.end <= clock.date.getTime() ? 0 : Math.max(0, Math.min(1, r.p)) }   // окно лимита прошло — снова ноль
+  function until(ms) {
+    var m = Math.floor((ms - clock.date.getTime()) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24)
+    if (m < 1) return ndPal.tr("NOW", "СЕЙЧАС")
+    return d ? d + ndPal.tr("D ", " Д ") + h % 24 + ndPal.tr("H", " Ч") : h ? h + ndPal.tr("H ", " Ч ") + m % 60 + ndPal.tr("M", " М") : m + ndPal.tr("M", " М")
+  }
+
+  // ── система: процессор и память из /proc, раз в две секунды и только с панелью ──
+  property var cpu: []            // последние доли занятого процессора, 0…1
+  property var ram: ({ part: 0, used: 0, all: 0 })
+  property var lastCpu: null
+  property int boot: 0
+  FileView { id: fStat; path: "/proc/stat"; printErrors: false
+    onLoaded: {
+      var f = text().split("\n")[0].trim().split(/\s+/).slice(1, 9).map(Number), all = f.reduce((s, x) => s + x, 0), idle = f[3] + f[4], w = root.lastCpu
+      root.lastCpu = { all: all, idle: idle }
+      if (w && all > w.all) root.cpu = root.cpu.concat([1 - (idle - w.idle) / (all - w.all)]).slice(-36)
+    } }
+  FileView { id: fMem; path: "/proc/meminfo"; printErrors: false
+    onLoaded: { var t = text(), n = k => Number((t.match(new RegExp("^" + k + ":\\s+(\\d+)", "m")) || [0, 0])[1]) / 1048576, all = n("MemTotal"), free = n("MemAvailable"); root.ram = { part: all ? 1 - free / all : 0, used: all - free, all: all } } }
+  FileView { id: fUp; path: "/proc/uptime"; printErrors: false; onLoaded: root.boot = parseInt(text()) || 0 }
+  Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: root.open && root.has("system"); onTriggered: { fStat.reload(); fMem.reload(); fUp.reload() } }
+  readonly property var bat: UPower.displayDevice
 
   SystemClock { id: clock; precision: SystemClock.Seconds; enabled: root.up }
   FileView { id: load; path: "/proc/loadavg"; printErrors: false; property real n: 0; onLoaded: n = parseFloat(text()) || 0 }
@@ -153,7 +212,7 @@ Scope {
         Tag { px: 28; cy: 30; text: String(Quickshell.env("USER") || "nodes").toUpperCase() + "//OS   " + (load.n > 3 ? "SYS.BUSY" : "SYS.IDLE") + "   " + root.two(clock.hours) + ":" + root.two(clock.minutes) + ":" + root.two(clock.seconds) }
         Tag { edge: win.width / root.k - 28; cy: 30; text: ndPal.tr("SHOW-OFF MODE // ESC", "РЕЖИМ УЗЛОВ // ESC") }
         Tag { px: 28; cy: win.height / root.k - 28; color: ndPal.faint
-          text: ndPal.tr("W +" + root.glass + " ML    SHIFT+W UNDO    SHIFT+R LAYOUT    SPACE PAUSE    ESC CLOSE", "W  +" + root.glass + " МЛ     SHIFT+W  ОТМЕНА     SHIFT+R  РАСКЛАДКА     ПРОБЕЛ  ПАУЗА     ESC  ЗАКРЫТЬ") }
+          text: ndPal.tr("E PANELS    W +" + root.glass + " ML    SHIFT+W UNDO    SHIFT+R LAYOUT    SPACE PAUSE    ESC CLOSE", "E  ПАНЕЛИ     W  +" + root.glass + " МЛ     SHIFT+W  ОТМЕНА     SHIFT+R  РАСКЛАДКА     ПРОБЕЛ  ПАУЗА     ESC  ЗАКРЫТЬ") }
         Tag { edge: win.width / root.k - 28; cy: win.height / root.k - 28; text: "X:" + String(Math.round(win.mx)).padStart(4, "0") + "  Y:" + String(Math.round(win.my)).padStart(4, "0") }
       }
 
@@ -165,7 +224,9 @@ Scope {
           var shift = (e.modifiers & Qt.ShiftModifier) !== 0
           if (e.modifiers & (Qt.MetaModifier | Qt.ControlModifier | Qt.AltModifier)) return
           // W и R — по месту клавиши: в русской раскладке те же
-          if (e.key === Qt.Key_Escape) root.close()
+          if (e.key === Qt.Key_Escape) { if (root.picking) root.picking = false; else root.close() }
+          else if (e.nativeScanCode === 26 || e.key === Qt.Key_E) root.picking = !root.picking
+          else if (root.picking && e.nativeScanCode >= 10 && e.nativeScanCode < 10 + root.names.length) root.flip(root.names[e.nativeScanCode - 10])
           else if (e.nativeScanCode === 25 || e.key === Qt.Key_W) { if (root.goal > 0) shift ? root.undo() : root.drink() }
           else if ((e.nativeScanCode === 27 || e.key === Qt.Key_R) && shift) root.reset()
           else if (e.key === Qt.Key_Space) { if (root.player && root.player.canTogglePlaying) root.player.togglePlaying() }
@@ -193,7 +254,7 @@ Scope {
             readonly property bool flat: Math.abs(px) > to.wide / 2 + 46
             readonly property int side: flat ? (px > 0 ? 1 : -1) : py > 0 ? 1 : -1
             readonly property real sx: flat ? side * 30 : 0
-            readonly property real sy: flat ? 0 : side * 30
+            readonly property real sy: flat ? 0 : side > 0 ? 62 : -30   // вниз — из-под подписи узла
             readonly property real ex: flat ? px - side * to.wide / 2 : px
             readonly property real ey: flat ? py : py - side * to.tall / 2
             // под прямыми углами, углы срезаны на 14
@@ -209,7 +270,7 @@ Scope {
               add(ex, ey)
               return p
             }
-            opacity: Math.max(0, to.r * 2 - 1)
+            opacity: Math.max(0, to.r * 2 - 1); visible: to.visible
             Shape {
               preferredRendererType: Shape.CurveRenderer
               ShapePath { strokeColor: ndPal.sub; strokeWidth: 1; fillColor: "transparent"; strokeStyle: ShapePath.DashLine; dashPattern: [1, 3]; capStyle: ShapePath.FlatCap; PathPolyline { path: link.way } }
@@ -228,7 +289,9 @@ Scope {
               Rectangle { required property var modelData; width: root.u(modelData.s); height: width; x: -width / 2; y: -width / 2; color: "transparent"; antialiasing: true; border { width: 1; color: modelData.c } rotation: 45 + win.t * modelData.v }
             }
             Rectangle { width: root.u(8 + 5 * sound.beat); height: width; x: -width / 2; y: -width / 2; color: ndPal.ink }
-            NdT { cross: root; tech: true; cx: 0; cy: 48; size: 11.5; gap: 2; color: ndPal.sub; text: "HUB//" + String(Quickshell.env("USER") || "ND").replace(/[aeiouy]/gi, "").slice(0, 4).toUpperCase() + "-" + root.two(root.screen ? Math.max(0, Quickshell.screens.indexOf(root.screen)) : 0) }
+            HoverHandler { id: over; cursorShape: Qt.PointingHandCursor; margin: root.u(34) }
+            TapHandler { margin: root.u(34); gesturePolicy: TapHandler.WithinBounds; onTapped: root.picking = !root.picking }
+            NdT { cross: root; tech: true; cx: 0; cy: 48; size: 11.5; gap: 2; color: over.hovered || root.picking ? ndPal.accent : ndPal.sub; text: "HUB//" + String(Quickshell.env("USER") || "ND").replace(/[aeiouy]/gi, "").slice(0, 4).toUpperCase() + "-" + root.two(root.screen ? Math.max(0, Quickshell.screens.indexOf(root.screen)) : 0) }
           }
 
           // ── панель ──
@@ -250,8 +313,14 @@ Scope {
             property real r: 0           // вылет из узла
             readonly property real nx: (tx + wide / 2) * r - wide / 2
             readonly property real ny: (ty + tall / 2) * r - tall / 2
+            // убранная панель улетает обратно в узел
+            readonly property bool want: root.has(name)
+            property bool born: false
+            visible: want || r > 0.02
+            onWantChanged: if (born) { grow.stop(); fly.to = want ? 1 : 0; fly.restart() }
+            NumberAnimation { id: fly; target: pan; property: "r"; duration: 420; easing.type: Easing.OutCubic }
             SequentialAnimation {
-              running: true
+              id: grow
               PauseAnimation { duration: 60 + pan.order * 120 }
               NumberAnimation { target: pan; property: "r"; to: 1; duration: 520; easing.type: Easing.OutCubic }
             }
@@ -261,7 +330,7 @@ Scope {
             property real lean: 0
             Behavior on lean { SpringAnimation { spring: 2.4; damping: 0.16; epsilon: 0.02 } }
             rotation: lean
-            Component.onCompleted: win.panels = win.panels.concat([pan])
+            Component.onCompleted: { win.panels = win.panels.concat([pan]); born = true; if (want) grow.start() }
             NdBox { id: body; anchors.fill: parent; pal: ndPal; arm: root.u(12); thick: 2
               MouseArea {   // взять и нести
                 id: grip
@@ -284,15 +353,19 @@ Scope {
               Timer { id: calm; interval: 70; onTriggered: { pan.lean = 0; pan.moved(0) } }
               Rectangle { id: lamp; x: root.u(14); y: root.u(15); width: root.u(6); height: width; color: ndPal.accent; opacity: Math.floor(win.t / 0.7 + pan.order * 0.5) % 2 ? 0.25 : 1 }
               NdDecode { cross: root; tech: true; px: 28; cy: 18; size: 12; gap: 1.8; wait: 200 + pan.order * 120; say: pan.title }
-              NdT { cross: root; tech: true; edge: pan.wide - 16; cy: 18; size: 11; gap: 1.4; color: ndPal.faint; text: pan.no }
+              NdT { cross: root; tech: true; edge: pan.wide - 16; cy: 18; size: 11; gap: 1.4; color: shut.containsMouse ? ndPal.accent : ndPal.faint; text: win.hot === pan || root.picking ? "×" : pan.no; font.pixelSize: root.fs(text === "×" ? 16 : 11) }
+              MouseArea { id: shut; x: parent.width - width; width: root.u(40); height: root.u(32); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.flip(pan.name) }
               Rectangle { x: root.u(14); y: Math.round(root.u(32)); width: parent.width - 2 * x; height: 1; color: ndPal.line }
             }
             signal moved(real dx)
           }
           Link { to: chrono; order: 0 }
           Link { to: audio; order: 1 }
-          Link { to: hydro; order: 2; visible: hydro.visible }
+          Link { to: hydro; order: 2 }
           Link { to: rate; order: 3 }
+          Link { to: ai; order: 4 }
+          Link { to: sys; order: 5 }
+          Link { to: month; order: 6 }
 
           // ── CHRONO ──
           Panel {
@@ -369,7 +442,6 @@ Scope {
           Panel {
             id: hydro
             name: "hydro"; order: 2; title: ndPal.tr("HYDRO", "ВОДА"); no: "N-07"; wide: 300; tall: 380
-            visible: root.goal > 0
             onMoved: dx => water.tip = Math.max(-0.22, Math.min(0.22, -dx * 0.02))
             readonly property bool done: root.ml >= root.goal
             NdT { cross: root; tech: true; px: 16; cy: 52; size: 11; gap: 1.2; w: 146; color: hydro.done ? ndPal.accent : ndPal.sub
@@ -454,6 +526,143 @@ Scope {
                   text: modelData; color: unit ? ndPal.sub : ndPal.ink; style: Text.Outline; styleColor: ndPal.box
                   font { family: unit && ndPal.ru ? ndPal.font : ndPal.tech; pixelSize: root.u(unit ? 17 : 46) }
                 }
+              }
+            }
+          }
+
+          // ── AGENTS: сколько лимита занято; крупно — тот, что ближе всех к концу ──
+          component Cells: Item {   // шкала из клеток
+            id: bar
+            property real part: 0
+            property int n: 12
+            property real step: 8
+            property color tone: part >= 0.95 ? ndPal.alert : part >= 0.8 ? ndPal.accent : ndPal.ink
+            width: n * root.u(step); height: ndPal.snap(root.u(6))
+            Repeater {
+              model: bar.n
+              Rectangle { required property int index; x: ndPal.snap(index * root.u(bar.step)); width: ndPal.snap(root.u(bar.step - 2)); height: bar.height; color: index < Math.ceil(bar.part * bar.n - 0.02) ? bar.tone : ndPal.line }
+            }
+          }
+          Panel {
+            id: ai
+            readonly property var first: root.agents[0] || null
+            readonly property real p: first ? root.used(first.top) : 0
+            name: "agents"; order: 4; title: ndPal.tr("AGENTS // LIMITS", "АГЕНТЫ // ЛИМИТЫ"); no: "N-02"; wide: 380; tall: first ? 132 + root.agents.length * 40 : 96
+            NdT { cross: root; visible: ai.first === null; px: 16; cy: 64; size: 13; w: 348; color: ndPal.sub; text: root.asked ? ndPal.tr("No agent reports its limits", "Ни один агент не сообщает лимиты") : ndPal.tr("Reading…", "Читаю…") }
+            Item {
+              anchors.fill: parent; visible: ai.first !== null
+              NdDots { x: ndPal.snap(root.u(16)); y: ndPal.snap(root.u(50)); pitch: ndPal.snap(7 * root.k); dot: ndPal.snap(5.6 * root.k); advance: ndPal.snap(41 * root.k)
+                on: ai.p >= 0.95 ? ndPal.alert : ai.p >= 0.8 ? ndPal.accent : ndPal.ink; off: ndPal.cell; text: String(Math.round(ai.p * 100)).padStart(2, "0") + "%" }
+              NdT { cross: root; edge: 364; cy: 58; size: 15; font.weight: Font.Medium; text: ai.first ? ai.first.name : "" }
+              NdT { cross: root; tech: true; edge: 364; cy: 78; size: 11.5; gap: 1.2; color: ndPal.sub; text: ai.first ? ai.first.top.full + (ai.first.tier ? "  ·  " + String(ai.first.tier).toUpperCase() : "") : "" }
+              NdT { cross: root; tech: true; edge: 364; cy: 95; size: 11.5; gap: 1.2; color: ndPal.accent; text: ai.first && ai.first.top.end ? ndPal.tr("RESET IN ", "СБРОС ЧЕРЕЗ ") + root.until(ai.first.top.end) : "" }
+              Repeater {
+                model: root.agents
+                Item {
+                  id: agent
+                  required property var modelData
+                  required property int index
+                  y: Math.round(root.u(118 + index * 40)); width: parent.width; height: Math.round(root.u(40))
+                  Rectangle { x: root.u(14); width: parent.width - 2 * x; height: 1; color: ndPal.line }
+                  NdT { cross: root; px: 16; cy: 21; size: 13; w: 96; color: agent.modelData.top.p > 0 ? ndPal.ink : ndPal.sub; text: agent.modelData.name }
+                  Repeater {
+                    model: agent.modelData.rows
+                    Item {
+                      id: lim
+                      required property var modelData
+                      required property int index
+                      readonly property real p: root.used(modelData)
+                      x: root.u(118 + index * 130); width: root.u(116); height: parent.height
+                      NdT { cross: root; tech: true; px: 0; cy: 14; size: 11; gap: 1; color: ndPal.faint; text: lim.modelData.tag }
+                      NdT { cross: root; tech: true; edge: 114; cy: 14; size: 11.5; color: lim.p >= 0.8 ? ndPal.accent : ndPal.sub; text: Math.round(lim.p * 100) + "%" }
+                      Cells { y: ndPal.snap(root.u(25)); n: 15; step: 7.75; part: lim.p }
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          // ── SYSTEM ──
+          Panel {
+            id: sys
+            name: "system"; order: 5; title: ndPal.tr("SYSTEM", "СИСТЕМА"); no: "N-04"; wide: 290; tall: 250
+            readonly property real load: root.cpu.length ? root.cpu[root.cpu.length - 1] : 0
+            Item {
+              id: graph
+              x: root.u(16); y: root.u(46); width: root.u(258); height: 10 * step
+              readonly property real step: ndPal.snap(root.u(7))
+              Repeater { model: 36; Rectangle { required property int index; readonly property var v: root.cpu[root.cpu.length - 36 + index]; x: ndPal.snap(index * graph.width / 36); width: ndPal.snap(root.u(5)); height: v === undefined ? ndPal.snap(root.u(2)) : Math.max(1, Math.round(v * 10)) * graph.step; y: graph.height - height; color: v === undefined ? ndPal.line : index === 35 ? ndPal.accent : ndPal.sub } }
+              Repeater { model: 10; Rectangle { required property int index; y: index * graph.step; width: graph.width; height: ndPal.snap(root.u(2)); color: ndPal.box } }
+            }
+            component Gauge: Item {
+              id: gauge
+              property string label: ""
+              property string say: ""
+              property real part: 0
+              property bool low: false
+              x: root.u(16); width: root.u(258); height: root.u(34)
+              NdT { cross: root; tech: true; px: 0; cy: 8; size: 11; gap: 1.2; color: ndPal.faint; text: gauge.label }
+              NdT { cross: root; tech: true; edge: 258; cy: 8; size: 12; color: ndPal.ink; text: gauge.say }
+              Cells { y: ndPal.snap(root.u(18)); n: 26; step: 9.95; part: gauge.part; tone: gauge.low ? ndPal.alert : ndPal.ink }
+            }
+            Gauge { y: root.u(126); label: ndPal.tr("CPU", "ПРОЦЕССОР"); part: sys.load; low: sys.load > 0.95; say: Math.round(sys.load * 100) + "%" }
+            Gauge { y: root.u(162); label: ndPal.tr("MEMORY", "ПАМЯТЬ"); part: root.ram.part; low: root.ram.part > 0.92; say: root.ram.used.toFixed(1) + " / " + root.ram.all.toFixed(1) + ndPal.tr(" GB", " ГБ") }
+            Gauge { y: root.u(198); visible: root.bat !== null && root.bat.isLaptopBattery; label: ndPal.tr("BATTERY", "ЗАРЯД"); part: visible ? root.bat.percentage : 0; low: part < 0.15
+              say: visible ? (root.bat.changeRate > 0.05 ? root.bat.changeRate.toFixed(1) + ndPal.tr(" W  ·  ", " ВТ  ·  ") : "") + Math.round(root.bat.percentage * 100) + "%" : "" }
+            NdT { cross: root; tech: true; px: 16; cy: 236; size: 11; gap: 1; color: ndPal.faint; text: ndPal.tr("UP ", "РАБОТАЕТ ") + (root.boot >= 86400 ? Math.floor(root.boot / 86400) + ndPal.tr("D ", " Д ") : "") + root.two(Math.floor(root.boot / 3600) % 24) + ":" + root.two(Math.floor(root.boot / 60) % 60) }
+          }
+
+          // ── CALENDAR ──
+          Panel {
+            id: month
+            name: "month"; order: 6; title: root.labels.month; no: "N-05"; wide: 300; tall: 268
+            readonly property date now: clock.date
+            readonly property int year: now.getFullYear()
+            readonly property int mon: now.getMonth()
+            readonly property int day: now.getDate()
+            readonly property int lead: (new Date(year, mon, 1).getDay() + 6) % 7
+            readonly property int days: new Date(year, mon + 1, 0).getDate()
+            NdT { cross: root; tech: true; cx: 150; cy: 52; size: 12; gap: 2; text: ndPal.locale.standaloneMonthName(month.mon).toUpperCase() + " " + month.year }
+            Repeater { model: 7; NdT { required property int index; cross: root; tech: true; cx: 33 + index * 39; cy: 78; size: 11; color: ndPal.faint; text: ndPal.locale.dayName((index + 1) % 7, Locale.ShortFormat).toUpperCase() } }
+            Repeater {
+              model: month.days
+              Item {
+                id: d
+                required property int index
+                readonly property int at: index + month.lead
+                readonly property bool now: index + 1 === month.day
+                x: root.u(33 + at % 7 * 39); y: root.u(104 + Math.floor(at / 7) * 28)
+                Rectangle { visible: d.now; width: ndPal.snap(root.u(30)); height: ndPal.snap(root.u(22)); x: -width / 2; y: -height / 2; color: ndPal.accent }
+                NdT { cross: root; tech: true; cx: 0; cy: 0; size: 13; color: d.now ? ndPal.inv : index + 1 < month.day ? ndPal.faint : d.at % 7 > 4 ? ndPal.sub : ndPal.ink; text: String(d.index + 1) }
+              }
+            }
+          }
+
+          // ── список панелей: E или щелчок по узлу ──
+          NdBox {
+            id: list
+            pal: ndPal; arm: root.u(12); z: 20
+            visible: opacity > 0.01; opacity: root.picking ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+            readonly property real row: Math.round(root.u(30))
+            width: Math.round(root.u(208)); height: Math.round(root.u(40)) + row * root.names.length + Math.round(root.u(10))
+            x: -Math.round(root.u(366)); y: Math.round(root.u(104))
+            MouseArea { anchors.fill: parent }
+            NdT { cross: root; tech: true; px: 16; cy: 20; size: 12; gap: 1.8; text: ndPal.tr("PANELS", "ПАНЕЛИ") }
+            NdT { cross: root; tech: true; edge: 192; cy: 20; size: 11; gap: 1; color: ndPal.faint; text: "1–7" }
+            Repeater {
+              model: root.names
+              Rectangle {
+                id: item
+                required property string modelData
+                required property int index
+                readonly property bool on: root.has(modelData)
+                x: root.u(6); y: Math.round(root.u(38)) + index * list.row; width: list.width - 2 * x; height: list.row; color: touch.containsMouse ? ndPal.line : "transparent"
+                NdT { cross: root; tech: true; px: 10; cy: 15; size: 12; color: ndPal.faint; text: String(item.index + 1) }
+                Rectangle { x: ndPal.snap(root.u(32)); y: ndPal.snap((parent.height - height) / 2); width: ndPal.snap(root.u(11)); height: width; color: item.on ? ndPal.accent : "transparent"; border { width: 1; color: item.on ? ndPal.accent : ndPal.sub } }
+                NdT { cross: root; tech: true; px: 56; cy: 15; size: 12.5; gap: 1.4; color: item.on ? ndPal.ink : ndPal.sub; text: root.labels[item.modelData] }
+                MouseArea { id: touch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.flip(item.modelData) }
               }
             }
           }

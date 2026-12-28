@@ -8,6 +8,7 @@ import Qt.labs.folderlistmodel
 
 // Отметки столов райса Nodes у самого края экрана (размеры и цвета — с видео):
 //   сверху — столы: текущий выступает на 12, с окнами — на 5, пустой — на 3; стол с прокруткой — треугольник;
+//     выбрано плавающее окно — отметка полая;
 //     идёт запись экрана — текущая отметка красная; уведомление — отметка стола его приложения мигает оранжевым;
 //   снизу — scratchpad A, S, D (и другие, если в них есть окна);
 //   справа — окна стола с прокруткой, белая — активное.
@@ -28,7 +29,7 @@ Scope {
       if (e.name !== "custom") return
       if (e.data.indexOf("nd tabs ") === 0) {
         var f = e.data.split(" "), all = {}, m = Object.assign({}, root.mons)
-        if (f[7] !== "-") f[7].split("|").forEach(function(s) { var p = s.split(","); all[p[0]] = { n: Number(p[1]), scroll: p[2] === "s" } })
+        if (f[7] !== "-") f[7].split("|").forEach(function(s) { var p = s.split(","); all[p[0]] = { n: Number(p[1]), scroll: p[2][0] === "s", loose: p[2].indexOf("f") > 0 } })
         m[f[2]] = { cur: f[3], pad: f[4], n: Number(f[5]), at: Number(f[6]) }
         root.spaces = all
         root.mons = m
@@ -58,6 +59,8 @@ Scope {
     property bool busy: false
     property bool scroll: false
     property bool noted: false
+    property bool loose: false
+    readonly property real rim: Math.max(1, ndPal.snap((current ? 2.4 : 1.2) * k))
     readonly property real out: ndPal.snap((current ? 12 : scroll ? 7 : busy ? 5 : 3) * k)
     readonly property real wide: ndPal.snap(14 * k)
     property color tone: current ? (root.recording && side === 0 ? ndPal.alert : ndPal.ink) : busy || scroll ? ndPal.seg : ndPal.mix(ndPal.bg, ndPal.seg, 0.45)
@@ -65,7 +68,8 @@ Scope {
     readonly property color shown: noted && root.lit ? ndPal.accent : tone
     Rectangle {
       visible: !tick.scroll
-      color: tick.shown
+      color: tick.loose ? "transparent" : tick.shown
+      border { width: tick.loose ? tick.rim : 0; color: tick.shown }
       width: tick.side === 2 ? tick.out : tick.wide
       height: tick.side === 2 ? tick.wide : tick.out
       x: tick.side === 2 ? tick.width - width : (tick.width - width) / 2
@@ -78,8 +82,9 @@ Scope {
       width: tick.wide; height: tick.out
       preferredRendererType: Shape.CurveRenderer
       ShapePath {
-        strokeWidth: -1
-        fillColor: tick.shown
+        strokeWidth: tick.loose ? tick.rim : -1
+        strokeColor: tick.shown
+        fillColor: tick.loose ? "transparent" : tick.shown
         startX: 0; startY: tick.side === 1 ? tick.out : 0
         PathLine { x: tick.wide; y: tick.side === 1 ? tick.out : 0 }
         PathLine { x: tick.wide / 2; y: tick.side === 1 ? 0 : tick.out }
@@ -126,6 +131,7 @@ Scope {
             busy: info !== null && info.n > 0
             scroll: !row.low && info !== null && info.scroll
             noted: root.notes.indexOf(name) !== -1
+            loose: info !== null && info.loose === true
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.go(tab.name) }
           }

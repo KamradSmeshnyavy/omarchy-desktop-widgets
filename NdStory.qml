@@ -155,7 +155,10 @@ Scope {
         Item {
           id: page
           width: win.u(576); height: win.u(1024); anchors.centerIn: parent
-          readonly property real beat: root.flag("ndStoryBeat") ? sound.beat : 0
+          readonly property bool live: root.flag("ndStoryBeat")      // в такт; выключено — обложка целиком в цвете и ровный ромб
+          readonly property real beat: live ? sound.beat : 0
+          property real calm: live ? 0 : 1
+          Behavior on calm { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
           NdTone { id: tint; art: root.song ? String(root.player.trackArtUrl || "") : ""; base: ndPal.accent; light: ndPal.light }
 
           NdDecode { id: head; cross: win; px: 54; cy: 47; size: 19; w: 420; color: ndPal.sub; font.family: win.mono
@@ -177,7 +180,7 @@ Scope {
             readonly property real dim: ndPal.light ? 0.3 : 0.34
             readonly property color back: ndPal.win
             readonly property color cap: ndPal.mix(ndPal.win, ndPal.ink, 0.86)
-            function lv(i, peaks) { var L = peaks ? sound.peaks : sound.levels, f = j => Math.pow(Math.min(1, (L[j] || 0) * 1.15), 0.8); return Qt.vector4d(f(i), f(i + 1), f(i + 2), f(i + 3)) }
+            function lv(i, peaks) { var L = peaks ? sound.peaks : sound.levels, calm = page.calm, f = j => { var v = Math.pow(Math.min(1, (L[j] || 0) * 1.15), 0.8); return peaks ? (calm > 0 ? 0 : v) : Math.max(v * (1 - calm), calm) }; return Qt.vector4d(f(i), f(i + 1), f(i + 2), f(i + 3)) }
             readonly property vector4d l0: lv(0)
             readonly property vector4d l1: lv(4)
             readonly property vector4d l2: lv(8)
@@ -244,8 +247,8 @@ Scope {
             readonly property real full: 0.66
             readonly property real t: win.t
             // уровни дёрганые: пятно догоняет их плавно
-            property real low: ((sound.levels[0] || 0) + (sound.levels[1] || 0) + (sound.levels[2] || 0)) / 3
-            property real mid: ((sound.levels[6] || 0) + (sound.levels[8] || 0) + (sound.levels[10] || 0)) / 3
+            property real low: page.live ? Math.min(1, ((sound.levels[0] || 0) + (sound.levels[1] || 0) + (sound.levels[2] || 0)) / 3 + 0.25 * page.beat) : 0.42 + 0.06 * Math.sin(win.t * 1.3)
+            property real mid: page.live ? ((sound.levels[6] || 0) + (sound.levels[8] || 0) + (sound.levels[10] || 0)) / 3 : 0.3
             Behavior on low { NumberAnimation { duration: 90 } }
             Behavior on mid { NumberAnimation { duration: 140 } }
             readonly property real come: Math.max(0.001, win.grow)
@@ -299,7 +302,7 @@ Scope {
             x: win.u(54); y: win.u(170); width: win.u(472); height: win.u(66 + rows.length * 38)
             property int sel: 0
             readonly property var rows: [
-              { t: ndPal.tr("Name after //", "Имя после //"), k: "ndStoryName", text: true }, { t: ndPal.tr("Flash to the beat", "Вспышки в такт"), k: "ndStoryBeat" },
+              { t: ndPal.tr("Name after //", "Имя после //"), k: "ndStoryName", text: true }, { t: ndPal.tr("Move to the music", "Двигаться в такт"), k: "ndStoryBeat" },
               { t: ndPal.tr("Lyrics instead of the diamond", "Текст песни вместо ромба"), k: "ndStoryLyrics" }, { t: ndPal.tr("Romaji", "Ромадзи"), k: "ndRomaji" },
               { t: ndPal.tr("Length of the clip", "Длина отрывка"), k: "ndStoryLen", num: true }]
             function change(r, d) { if (r.text) { name.text = String(root.host.value(r.k) || ""); name.visible = true; name.forceActiveFocus(); name.selectAll() } else if (r.num) root.put(r.k, Math.max(5, Math.min(60, root.clip + (d || 1) * 5))); else root.put(r.k, !root.flag(r.k)) }
