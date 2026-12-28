@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
+import "sheet" as S
 
 // Центр Nodes, влево: микшер — экран, звук программ, микрофон, громкость. Столбик из 22 делений и движок.
 // Стрелки вверх / вниз и колесо — на 5 %, мышью — тянуть, Enter — без звука. Программ больше трёх — столбцы листаются.
@@ -9,10 +10,9 @@ Item {
   required property var cross
   readonly property var pal: cross.pal
   readonly property var st: cross.st
-  readonly property var streams: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio)
-  readonly property var outs: Pipewire.nodes.values.filter(n => n && !n.isStream && n.isSink && n.audio)
-  readonly property var ins: Pipewire.nodes.values.filter(n => n && !n.isStream && !n.isSink && n.audio && String(n.name || "").indexOf(".monitor") === -1)
-  PwObjectTracker { objects: root.streams }
+  // звенья обработки звука (filter-chain) имени программы не имеют: их громкость трогать незачем
+  readonly property var streams: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio && (!n.ready || (n.properties || {})["application.name"]))
+  PwObjectTracker { objects: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio) }
   property int lead: 0
   readonly property int fit: 3
   onStreamsChanged: lead = Math.max(0, Math.min(lead, streams.length - fit))
@@ -48,12 +48,21 @@ Item {
   }
 
   // ── кнопки снизу: выход, вход, подробнее ──
-  function brief(n) { return n ? String(n.nickname || n.description || n.name || "").replace(/\s+/g, " ").trim() : "—" }
-  function turn(list, cur, set) { if (list.length < 2) return; set(list[(list.indexOf(cur) + 1) % list.length]) }
+  // по кругу, но только из подключённых: неподключённые наушники PipeWire запомнит, а звук оставит где был. Других нет — говорим об этом
+  readonly property var sys: S.SysShared
+  Binding { target: root.sys; property: "listening"; value: root.cross.open }
+  property string alone: ""
+  Timer { id: said; interval: 1600; onTriggered: root.alone = "" }
+  function turn(id, list, cur, set) {
+    sys.readAudio()
+    if (list.length < 2) { alone = id; said.restart(); return }
+    set(list[(list.indexOf(cur) + 1) % list.length])
+  }
+  function chipText(id, word, n) { return alone === id ? pal.tr("NO OTHER DEVICE", "ДРУГИХ НЕТ") : word + "  " + sys.nameOf(n) }
   readonly property var chips: [
-    { id: "mixer:chip-more", t: pal.tr("ADVANCED", "ПОДРОБНО"), act: () => { cross.close(); cross.host.settingsSection = "audio"; cross.host.settingsOpen = true } },
-    { id: "mixer:chip-out", t: pal.tr("OUT", "ВЫХОД") + "  " + brief(st.sink), act: () => turn(outs, st.sink, n => Pipewire.preferredDefaultAudioSink = n) },
-    { id: "mixer:chip-in", t: pal.tr("IN", "ВХОД") + "  " + brief(st.source), act: () => turn(ins, st.source, n => Pipewire.preferredDefaultAudioSource = n) }
+    { id: "mixer:chip-more", t: pal.tr("ADVANCED", "ПОДРОБНО"), act: () => cross.more("sound") },
+    { id: "mixer:chip-out", t: chipText("out", pal.tr("OUT", "ВЫХОД"), st.sink), act: () => turn("out", sys.pickable(), st.sink, n => sys.useOut(n)) },
+    { id: "mixer:chip-in", t: chipText("in", pal.tr("IN", "ВХОД"), st.source), act: () => turn("in", sys.ins, st.source, n => sys.useIn(n)) }
   ]
   readonly property var cells: {
     var out = rows.map((r, i) => ({ id: r.id, x: start + i * 64 - 5, y: 50, w: 57, h: 250, pad: 0, act: (px, py) => { if (px !== undefined && py > 52 && py < 300) return; root.mute(r) }, alt: () => root.mute(r),
@@ -68,7 +77,7 @@ Item {
   NdBox { anchors.fill: parent; pal: root.pal; arm: root.cross.u(17); thick: 2 }
   NdDots { x: root.cross.u(17); y: root.cross.u(17); text: root.pal.tr("MIXER", "МИКШЕР"); pitch: root.pal.snap(2.85 * root.cross.k); dot: Math.max(1.5, root.pal.snap(2.1 * root.cross.k)); advance: root.pal.snap(17 * root.cross.k)
     on: root.cross.within("mixer") ? root.pal.accent : root.pal.ink }
-  NdT { cross: root.cross; tech: true; edge: 402; cy: 24; size: 12; gap: 1; w: 230; text: root.brief(root.st.sink).toUpperCase(); color: root.pal.sub }
+  NdT { cross: root.cross; tech: true; edge: 402; cy: 24; size: 12; gap: 1; w: 230; text: root.sys.nameOf(root.st.sink).toUpperCase(); color: root.pal.sub }
   Repeater {
     model: root.rows.length
     Item {
@@ -93,6 +102,7 @@ Item {
       NdT { cross: root.cross; cx: 23; cy: 331; size: 12; w: 60; text: ch.r.name; color: ch.on ? root.pal.ink : root.pal.sub }
     }
   }
+  NdT { visible: root.cross.within("mixer"); cross: root.cross; edge: 402; cy: 353; size: 10.5; color: root.pal.faint; text: root.pal.tr("Tab — buttons", "Tab — кнопки") }
   Row {
     id: chipRow
     x: parent.width - width - root.cross.u(18); y: root.cross.u(368); spacing: root.cross.u(6)

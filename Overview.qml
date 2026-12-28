@@ -63,7 +63,7 @@ PanelWindow {
   NumberAnimation { id: rise; target: ov; property: "t"; from: 0; to: 1; duration: ov.modern ? 900 : 1; easing.type: Easing.OutCubic }
   function seg(i) { return Math.max(0, Math.min(1, (t - i) / (1 - i))) }
 
-  visible: host.overviewOpen && ["starmap", "voyage", "table", "tree", "loadouts"].indexOf(String(host.value("overviewStyle"))) === -1 &&
+  visible: host.overviewOpen && ["starmap", "voyage", "table", "tree", "loadouts", "niri"].indexOf(String(host.value("overviewStyle"))) === -1 &&
     !(host.rice === "nodes" && host.value("overviewStyle") === "nodes")   // её рисует центр (NdOver); у другого райса — сетка
   screen: host.focusedScreen
   anchors { top: true; bottom: true; left: true; right: true }

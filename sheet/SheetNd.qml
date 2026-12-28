@@ -6,10 +6,15 @@ import "MotionShared.js" as Motion
 // слева разделы (выбранный — светлая плашка с оранжевой чертой) и подсказка по клавишам, справа строки настроек, выбранная —
 // в плашке с оранжевыми уголками. Оранжевый квадратик слева — значение не по умолчанию. Всё применяется сразу.
 // Клавиши: ↑ ↓ / j k — строки, ← → / h l — значение (с Shift — крупный шаг), Enter / Space — переключить, открыть список,
-// R — по умолчанию, Tab / [ ] / 1–9 — раздел, / — шрифты, PgUp / PgDn / Home / End, Esc — закрыть.
+// → на сети или устройстве раскрывает действия, ← убирает; R — по умолчанию, Tab / [ ] / 1–9 — раздел, / — шрифты, PgUp / PgDn / Home / End, Esc — закрыть.
 SkinWindow {
   id: w
   region: frame
+  extra: SysShared.tabs
+  readonly property bool sys: SysShared.tabs.indexOf(tab) !== -1
+  Binding { target: SysShared; property: "page"; value: w.sys && !w.leaving ? w.tab : "" }
+  Component.onDestruction: { born = false; SysShared.page = "" }
+  Connections { target: SysShared; function onSeek(id) { w.want = id; Qt.callLater(w.follow) } }
   openMs: 190
   closeMs: 130
 
@@ -28,7 +33,8 @@ SkinWindow {
   }
 
   // ── строки ────────────────────────────────────────────────────────────
-  // k: head | info | toggle | num | pick | radio | act | sw (образцы цвета) | name (ввод имени профиля) | text (строка; на раздел — одна, поле ввода общее)
+  // k: head | info | toggle | num | pick | radio | act | sw (образцы цвета) | name (ввод имени профиля) | text (строка; на раздел — одна, поле ввода общее) |
+  // link (сеть, устройство) | secret (пароль) — последние два и строки с id — из SysShared
   property int at: 0
   property int spot: -1             // образец под курсором в строке sw
   property bool naming: false
@@ -70,6 +76,7 @@ SkinWindow {
   }
   function rowsOf(id) {
     var out = []
+    if (SysShared.tabs.indexOf(id) !== -1) return SysShared.rows(id)
     if (id === "core") return [
       { k: "pick", t: "Rice", hint: "applying takes a while", opts: SheetCore.riceOptions, cur: SheetCore.riceNow, go: v => SheetCore.chooseRice(v) },
       { k: "pick", t: "Profile", hint: "a theme with its bar, windows and animations", opts: SheetCore.variantOptions, cur: SheetCore.variantNow, go: v => SheetCore.chooseVariant(v) },
@@ -97,8 +104,23 @@ SkinWindow {
   }
   readonly property var rows: { var l = rowsOf(tab); return l.length ? l : [{ k: "info", t: "Nothing to set here" }] }
   readonly property var cur: rows[at] || rows[0]
-  onRowsChanged: if (!stands(at)) Qt.callLater(first)
-  onTabChanged: { naming = false; spot = -1; at = 0; list.contentY = list.originY; Qt.callLater(first) }
+  // список живой (сети, программы): выбор держится за строку, а не за номер
+  property string curId: ""
+  property string want: ""
+  property bool born: false
+  property bool moved: false         // пока страницу не трогали, выбор — на первой строке: данные приходят не сразу
+  Component.onCompleted: { born = true; first() }
+  onRowsChanged: { if (!born) return; if (sys) { if (!moved && want === "") { at = 0; curId = "" } follow() } if (!stands(at)) Qt.callLater(first) }
+  function follow() {
+    var i = want !== "" ? rows.findIndex(r => r.id === want) : -1
+    if (i >= 0) { want = ""; stand(i); if (rows[i].k === "secret") Qt.callLater(() => { if (w.cur.k === "secret" && !w.naming) w.press(w.cur) }); return }
+    if (curId === "" || (rows[at] || {}).id === curId) return
+    i = rows.findIndex(r => r.id === curId)
+    if (i >= 0) { at = i; if (naming && rows[i].k !== "secret") stopNaming() }
+    else if (naming) stopNaming()
+  }
+  function stopNaming() { naming = false; name.text = ""; keyItem.forceActiveFocus() }
+  onTabChanged: { naming = false; name.text = ""; curId = ""; want = ""; moved = false; spot = -1; at = 0; list.contentY = list.originY; Qt.callLater(first) }
   // темы, шрифты и профили — сразу на выбранном
   function first() {
     if (["colors", "fonts", "profiles"].indexOf(tab) !== -1) { var i = rows.findIndex(r => r.k === "radio" && r.on); if (i >= 0) { stand(i); return } }
@@ -108,8 +130,9 @@ SkinWindow {
   }
   function stands(i) { var r = rows[i]; return !!r && r.k !== "head" && r.k !== "info" }
   W.NdSnd { id: snd; wanted: StoreShared.values["w.ndSounds"] !== false }
-  function stand(i) { if (i !== at) snd.play("tick"); at = i; spot = -1; list.positionViewAtIndex(i > 0 && rows[i - 1].k === "head" ? i - 1 : i, ListView.Contain); list.positionViewAtIndex(i, ListView.Contain) }
+  function stand(i) { if (i !== at) snd.play("tick"); at = i; curId = rows[i].id || ""; spot = -1; list.positionViewAtIndex(i > 0 && rows[i - 1].k === "head" ? i - 1 : i, ListView.Contain); list.positionViewAtIndex(i, ListView.Contain) }
   function move(d) {
+    moved = true
     var i = at, last = at, s = d < 0 ? -1 : 1
     for (var left = Math.abs(d); left > 0;) { i += s; if (i < 0 || i >= rows.length) break; if (stands(i)) { last = i; left-- } }
     stand(last)
@@ -118,22 +141,28 @@ SkinWindow {
 
   // ── действия ──
   function nudge(r, d, big) {
+    moved = true
     if (r.k === "toggle") { if (r.on !== d > 0) r.go(d > 0) }
     else if (r.k === "num") {
       var span = (r.c.max - r.c.min) / r.c.step, v = snap(r.c, r.v + d * r.c.step * (big ? Math.max(5, Math.round(span / 10)) : 1))
       if (v !== r.v) r.go(v)
-    } else if (r.k === "pick" && r.steps) {
+    } else if (r.k === "link") { if (r.open && !!r.more !== d > 0) r.open() }
+    else if (r.k === "pick" && r.steps) {
       var i = r.opts.findIndex(o => o.v === r.cur), n = Math.max(0, Math.min(r.opts.length - 1, i + d))
       if (n !== i) r.go(r.opts[n].v)
     } else if (r.k === "sw") spot = Math.max(0, Math.min(r.list.length - 1, (spot < 0 ? r.list.findIndex(c => String(c).toLowerCase() === SheetCore.accentNow) : spot) + d))
   }
   function press(r) {
+    moved = true
     snd.play("toggle")
     if (r.k === "toggle") r.go(!r.on)
+    else if (r.k === "num") { if (r.press) r.press() }
+    else if (r.tab) go(r.tab)
+    else if (r.k === "secret") { naming = true; name.text = ""; name.forceActiveFocus() }
     else if (r.k === "pick") { var a = list.currentItem ? list.currentItem.anchor : null; if (a) pickList.open(a, r.opts, r.cur, r.go) }
     else if (r.k === "sw") { if (spot >= 0) SheetCore.setAccent(r.list[spot]) }
     else if (r.k === "name" || r.k === "text") { naming = true; name.text = r.v || ""; name.selectAll(); name.forceActiveFocus() }
-    else if (r.go) r.go()
+    else if (r.go) { r.go(); if (r.leave) close() }
   }
   function restore(r) {
     var c = r.def
@@ -143,7 +172,8 @@ SkinWindow {
     else { var d = c.type === "choice" ? (c.options.find(o => o.dflt) || {}).v ?? c.dflt : c.dflt; if (d !== undefined) StoreShared.set(c.key, d) }
   }
   function named() {
-    var n = name.text.trim(), r = cur; naming = false; keyItem.forceActiveFocus()
+    var n = cur.k === "secret" ? name.text : name.text.trim(), r = cur; stopNaming()
+    if (r.k === "secret") { if (n) r.go(n); return }
     if (r.k === "text") { if (!n) restore(r); else if (n !== r.v) r.go(n) }
     else if (n) StoreShared.act("save", [n])
   }
@@ -181,7 +211,8 @@ SkinWindow {
 
   Item {
     id: frame
-    readonly property real pitch: Math.min(40, 560 / Math.max(1, w.tabs.length))      // разделов бывает много — теснее
+    readonly property int parts: SysShared.tabs.length             // сверху — системные, ниже через черту — облик
+    readonly property real pitch: Math.min(40, 580 / Math.max(1, w.tabs.length))      // разделов бывает много — теснее
     width: Math.round(w.u(981)); height: Math.round(Math.min(w.height - 40, w.u(Math.max(679, 90 + w.tabs.length * pitch + 110))))
     x: Math.round((w.width - width) / 2); y: Math.round((w.height - height) / 2)
     opacity: w.k
@@ -200,17 +231,18 @@ SkinWindow {
         required property string modelData
         required property int index
         readonly property bool on: modelData === w.tab
-        x: Math.round(w.u(28)); y: Math.round(w.u(90 + index * frame.pitch)); width: Math.round(w.u(210)); height: Math.round(w.u(Math.min(36, frame.pitch - 2)))
+        x: Math.round(w.u(28)); y: Math.round(w.u(84 + index * frame.pitch + (index >= frame.parts ? 14 : 0))); width: Math.round(w.u(210)); height: Math.round(w.u(Math.min(36, frame.pitch - 2)))
         color: on ? w.bright : hit.containsMouse ? pl.mix(pl.win, pl.ink, 0.06) : "transparent"
         Rectangle { visible: parent.on; width: Math.round(w.u(3)); height: parent.height; color: pl.accent }
         Tag { x: w.u(16); anchors.verticalCenter: parent.verticalCenter; text: SheetCore.title(parent.modelData).toUpperCase(); color: parent.on ? pl.inv : hit.containsMouse ? pl.ink : pl.sub }
         MouseArea { id: hit; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: w.go(parent.modelData) }
       }
     }
+    Rectangle { x: Math.round(w.u(28)); y: Math.round(w.u(84 + frame.parts * frame.pitch + 6)); width: Math.round(w.u(210)); height: 1; color: pl.mix(pl.win, pl.ink, 0.12) }
     Column {
-      x: w.u(28); y: frame.height - height - w.u(28); spacing: w.u(3)
+      x: w.u(28); y: frame.height - height - w.u(24); spacing: w.u(3)
       Repeater {
-        model: ["↑↓ ROW   ←→ CHANGE", "SHIFT ←→ BIG STEP", "ENTER TOGGLE   R RESET ROW", "TAB SECTION   ESC CLOSE"]
+        model: ["↑↓ ROW   ←→ CHANGE", "SHIFT ←→ BIG STEP", w.sys ? "ENTER DO IT   → MORE" : "ENTER TOGGLE   R RESET ROW", "TAB SECTION   ESC CLOSE"]
         Tag { required property string modelData; text: modelData; color: pl.faint; font { pixelSize: w.fs(9.5); letterSpacing: w.u(1) } }
       }
     }
@@ -254,21 +286,22 @@ SkinWindow {
         readonly property bool on: index === w.at && r.k !== "info" && r.k !== "head"
         readonly property Item anchor: value
         width: list.width - Math.round(w.u(10))
-        height: Math.round(w.u(r.k === "head" ? (index ? 44 : 30) : r.hint ? 62 : r.k === "radio" ? 40 : 48))
+        height: Math.round(w.u(r.k === "head" ? (index ? 44 : 30) : r.hint ? 62 : w.sys && r.k === "info" ? 32 : r.k === "radio" || w.sys ? 40 : 48))
+        readonly property real inset: r.sub ? 26 : 0
 
         Tag { visible: line.r.k === "head"; x: w.u(18); anchors { bottom: parent.bottom; bottomMargin: w.u(7) } text: line.r.t.toUpperCase(); color: pl.faint; font.pixelSize: w.fs(11) }
         W.NdBox { anchors.fill: parent; visible: line.on; pal: pl; arm: w.u(7); thick: 1; corner: pl.accent; color: pl.mix(pl.win, pl.ink, 0.05); border.color: pl.mix(pl.win, pl.ink, 0.17) }
-        Rectangle { visible: !!line.r.own; x: w.u(6); y: Math.round(label.y + label.height / 2 - height / 2); width: Math.round(w.u(4)); height: width; color: pl.accent }
+        Rectangle { visible: !!line.r.own; x: w.u(6 + line.inset); y: Math.round(label.y + label.height / 2 - height / 2); width: Math.round(w.u(4)); height: width; color: pl.accent }
         MouseArea {
           anchors.fill: parent
           enabled: line.r.k !== "head" && line.r.k !== "info"
           acceptedButtons: Qt.LeftButton | Qt.RightButton
-          onClicked: m => { w.at = line.index; w.spot = -1; if (m.button === Qt.RightButton) w.restore(line.r); else if (["toggle", "radio", "act", "name", "text"].indexOf(line.r.k) !== -1) w.press(line.r) }
+          onClicked: m => { w.at = line.index; w.moved = true; w.curId = line.r.id || ""; w.spot = -1; if (m.button === Qt.RightButton) { if (line.r.open) line.r.open(); else w.restore(line.r) } else if (["toggle", "radio", "act", "name", "text", "link", "secret"].indexOf(line.r.k) !== -1) w.press(line.r) }
         }
         Say {
           id: label
           visible: line.r.k !== "head"
-          x: w.u(18); width: Math.min(implicitWidth, value.x - x - w.u(14))
+          x: w.u(18 + line.inset); width: Math.min(implicitWidth, value.x - x - w.u(14))
           y: line.r.hint ? w.u(20) - height / 2 : (line.height - height) / 2
           text: line.r.t; color: line.r.k === "info" ? pl.sub : pl.ink
         }
@@ -284,7 +317,7 @@ SkinWindow {
             id: kind
             anchors.verticalCenter: parent.verticalCenter
             sourceComponent: ({ toggle: flip, num: slide, pick: line.r.opts && line.r.steps && line.r.opts.length <= 3 && line.r.opts.map(o => o.l).join("").length <= 24 ? choices : drop,
-                                radio: mark, act: button, sw: colours, name: saver, text: saver })[line.r.k] || null
+                                radio: mark, act: button, sw: colours, name: saver, text: saver, secret: saver, info: told, link: tied })[line.r.k] || null
           }
         }
         Component {
@@ -301,17 +334,32 @@ SkinWindow {
           Item {
             readonly property var c: line.r.c || ({ min: 0, max: 1, step: 1, unit: "" })
             readonly property real f: Math.max(0, Math.min(1, (line.r.v - c.min) / (c.max - c.min)))
-            readonly property color tone: line.on ? pl.accent : w.bright
+            readonly property color tone: line.r.off ? pl.sub : line.on ? pl.accent : w.bright
             width: w.u(275); height: Math.round(w.u(30))
             Rectangle { y: Math.round(parent.height / 2); width: w.u(191); height: 1.5; color: pl.line }
             Rectangle { y: Math.round(parent.height / 2); width: w.u(191) * parent.f; height: 1.5; color: parent.tone }
             Rectangle { x: Math.round((w.u(191) - width) * parent.f); y: Math.round(parent.height / 2 + 0.75 - height / 2); width: Math.round(w.u(10)); height: Math.round(w.u(14)); color: parent.tone }
-            Tag { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Number(line.r.v).toFixed(w.digits(parent.c)) + (parent.c.unit || ""); color: parent.tone; font { pixelSize: w.fs(12.5); letterSpacing: 0 } }
+            Tag { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: line.r.off ? "MUTED" : Number(line.r.v).toFixed(w.digits(parent.c)) + (parent.c.unit || ""); color: parent.tone; font { pixelSize: w.fs(12.5); letterSpacing: 0 } }
             MouseArea {
               width: w.u(200); height: parent.height; preventStealing: true; cursorShape: Qt.PointingHandCursor
               function to(x) { var v = w.snap(parent.c, parent.c.min + Math.max(0, Math.min(1, x / w.u(191))) * (parent.c.max - parent.c.min)); if (v !== line.r.v) line.r.go(v) }
-              onPressed: m => { w.at = line.index; to(m.x) }
+              onPressed: m => { w.at = line.index; w.moved = true; w.curId = line.r.id || ""; to(m.x) }
               onPositionChanged: m => to(m.x)
+            }
+          }
+        }
+        // значение словами: у сведений — просто, у сети и устройства — с меткой подключения и стрелкой «есть ещё»
+        Component { id: told; Say { text: line.r.val || ""; width: Math.min(implicitWidth, w.u(420)); color: pl.sub; font.pixelSize: w.fs(13) } }
+        Component {
+          id: tied
+          Row {
+            spacing: w.u(12)
+            Say { anchors.verticalCenter: parent.verticalCenter; text: line.r.val || ""; color: line.r.on ? pl.ink : pl.sub; font.pixelSize: w.fs(13) }
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Math.round(w.u(10)); height: width; color: line.r.on ? pl.accent : "transparent"; border { width: 1; color: line.r.on ? pl.accent : pl.line } }
+            Item {
+              visible: !!line.r.open; width: w.u(12); height: Math.round(w.u(26)); anchors.verticalCenter: parent.verticalCenter
+              Say { anchors.centerIn: parent; text: line.r.more ? "▾" : "▸"; color: line.on ? pl.accent : pl.sub; font.pixelSize: w.fs(12) }
+              MouseArea { anchors { fill: parent; margins: -w.u(6) } cursorShape: Qt.PointingHandCursor; onClicked: { w.at = line.index; w.moved = true; w.curId = line.r.id; line.r.open() } }
             }
           }
         }
@@ -327,7 +375,7 @@ SkinWindow {
                 width: Math.max(Math.round(w.u(56)), Math.round(tx.implicitWidth + w.u(22))); height: Math.round(w.u(26))
                 color: on ? w.bright : "transparent"; border { width: 1; color: on ? w.bright : pl.line }
                 Tag { id: tx; anchors.centerIn: parent; text: String(parent.modelData.l).toUpperCase(); color: parent.on ? pl.inv : pl.sub; font { pixelSize: w.fs(11.5); letterSpacing: w.u(1) } }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { w.at = line.index; line.r.go(parent.modelData.v) } }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { w.at = line.index; w.moved = true; w.curId = line.r.id || ""; line.r.go(parent.modelData.v) } }
               }
             }
           }
@@ -339,7 +387,7 @@ SkinWindow {
             width: Math.round(w.u(220)); height: Math.round(w.u(28)); color: "transparent"; border { width: 1; color: line.on ? pl.accent : pl.line }
             Say { x: w.u(12); width: parent.width - w.u(40); anchors.verticalCenter: parent.verticalCenter; text: parent.now ? parent.now.l : line.r.cur ? String(line.r.cur) : "—"; font.pixelSize: w.fs(13) }
             Say { anchors { right: parent.right; rightMargin: w.u(10); verticalCenter: parent.verticalCenter } text: "▾"; color: pl.sub; font.pixelSize: w.fs(12) }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { w.at = line.index; w.pickList.open(line.anchor, line.r.opts, line.r.cur, line.r.go) } }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { w.at = line.index; w.moved = true; w.curId = line.r.id || ""; w.pickList.open(line.anchor, line.r.opts, line.r.cur, line.r.go) } }
           }
         }
         Component {
@@ -386,6 +434,7 @@ SkinWindow {
           Rectangle {
             width: Math.round(w.u(220)); height: Math.round(w.u(28)); color: "transparent"; border { width: 1; color: line.on ? pl.accent : pl.line }
             Tag { anchors.centerIn: parent; visible: !w.naming && line.r.k === "name"; text: "SAVE"; color: line.on ? pl.accent : pl.sub; font.pixelSize: w.fs(12) }
+            Say { visible: !w.naming && line.r.k === "secret"; anchors.centerIn: parent; text: "Enter — type it"; color: pl.faint; font.pixelSize: w.fs(12) }
             Say { visible: !w.naming && line.r.k === "text"; x: w.u(12); width: parent.width - w.u(24); anchors.verticalCenter: parent.verticalCenter; text: line.r.v || ""; font.pixelSize: w.fs(13); elide: Text.ElideMiddle }
             Component.onCompleted: name.parent = this
             Component.onDestruction: name.parent = attic
@@ -400,9 +449,10 @@ SkinWindow {
       parent: attic
       visible: w.naming && parent !== attic
       x: w.u(12); width: w.u(196); height: Math.round(w.u(28)); verticalAlignment: TextInput.AlignVCenter; clip: true
-      color: pl.ink; selectionColor: pl.accent; maximumLength: w.cur.k === "text" ? 200 : 40; font { family: pl.font; pixelSize: w.fs(13) }
+      color: pl.ink; selectionColor: pl.accent; echoMode: w.cur.k === "secret" ? TextInput.Password : TextInput.Normal
+      maximumLength: w.cur.k === "text" || w.cur.k === "secret" ? 200 : 40; font { family: pl.font; pixelSize: w.fs(13) }
       Keys.onPressed: e => {
-        if (e.key === Qt.Key_Escape) { w.naming = false; w.keyItem.forceActiveFocus(); e.accepted = true }
+        if (e.key === Qt.Key_Escape) { var s = w.cur; w.stopNaming(); if (s.cancel) s.cancel(); e.accepted = true }
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { w.named(); e.accepted = true }
       }
     }

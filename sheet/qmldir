@@ -18,6 +18,7 @@ SheetModern 1.0 SheetModern.qml
 ModernPal 1.0 ModernPal.qml
 singleton Sk 1.0 Sk.qml
 singleton SheetCore 1.0 SheetCore.qml
+singleton SysShared 1.0 SysShared.qml
 PickList 1.0 PickList.qml
 SkLabel 1.0 SkLabel.qml
 SkToggle 1.0 SkToggle.qml

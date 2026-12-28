@@ -4,7 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 
 // Центр Nodes, вниз: переключатели системы. Включённая плитка белая. Enter — переключить, правая кнопка или Shift+Enter
-// у Wi-Fi, Bluetooth и микрофона — подробная панель.
+// у больших плиток (метка в углу) — их страница в настройках.
 Item {
   id: root
   required property var cross
@@ -37,16 +37,15 @@ Item {
   Connections { target: Hyprland; function onRawEvent(e) { if (e.name === "configreloaded") root.game = false; else if (e.name === "custom" && e.data.indexOf("nd game ") === 0) root.game = e.data === "nd game on" } }
   Component.onCompleted: ask()
   function ask() { Quickshell.execDetached(["hyprctl", "eval", "if NodesBridge then NodesBridge.game() end"]) }
-  function more(name) { cross.close(); cross.host.settingsSection = name; cross.host.settingsOpen = true }
   readonly property string energy: ({
     "power-saver": pal.tr("Power saver", "Экономия"), "low-power": pal.tr("Power saver", "Экономия"), "quiet": pal.tr("Quiet", "Тихо"),
     "balanced": pal.tr("Balanced", "Баланс"), "performance": pal.tr("Performance", "Мощность") })[st.profile || firmware] || st.profile || firmware || "—"
 
   readonly property var big: [
-    { t: "Wi-Fi", s: !st.wifi ? pal.tr("Off", "Выключен") : st.ssid || pal.tr("Not connected", "Нет сети"), on: st.wifi, act: () => st.toggleWifi(), alt: () => more("wifi") },
-    { t: "Bluetooth", s: !st.bt ? pal.tr("Off", "Выключен") : device || pal.tr("On", "Включён"), on: st.bt, act: () => { st.toggleBt(); later.restart() }, alt: () => more("bt") },
-    { t: pal.tr("Energy", "Питание"), s: energy + (st.profile === "" && firmware !== "" ? "  ·  TLP" : ""), on: (st.profile || firmware) === "performance", act: () => st.cycleProfile() },
-    { t: pal.tr("Mic", "Микрофон"), s: st.micMuted ? pal.tr("Muted", "Выключен") : pal.tr("Live", "Включён"), on: !!st.source && !st.micMuted, act: () => st.toggleMic(), alt: () => more("audio") }
+    { t: "Wi-Fi", s: !st.wifi ? pal.tr("Off", "Выключен") : st.ssid || pal.tr("Not connected", "Нет сети"), on: st.wifi, act: () => st.toggleWifi(), alt: () => cross.more("network") },
+    { t: "Bluetooth", s: !st.bt ? pal.tr("Off", "Выключен") : device || pal.tr("On", "Включён"), on: st.bt, act: () => { st.toggleBt(); later.restart() }, alt: () => cross.more("bluetooth") },
+    { t: pal.tr("Energy", "Питание"), s: energy + (st.profile === "" && firmware !== "" ? "  ·  TLP" : ""), on: (st.profile || firmware) === "performance", act: () => st.profile === "" ? cross.more("power") : st.cycleProfile(), alt: () => cross.more("power") },
+    { t: pal.tr("Mic", "Микрофон"), s: st.micMuted ? pal.tr("Muted", "Выключен") : pal.tr("Live", "Включён"), on: !!st.source && !st.micMuted, act: () => st.toggleMic(), alt: () => cross.more("sound") }
   ]
   readonly property var small: [
     { t: pal.tr("DND", "Тишина"), on: st.dnd, act: () => st.toggleDnd() },
@@ -78,6 +77,10 @@ Item {
       Behavior on color { ColorAnimation { duration: 110 } }
       border { width: d.on ? 0 : 1; color: root.pal.line }
       NdT { visible: tile.large; cross: root.cross; px: 12; cy: 24; size: 16; w: 164; text: tile.large ? tile.d.t : ""; font.weight: Font.Medium; color: tile.d.on ? root.pal.inv : root.pal.ink }
+      Row {   // «есть ещё»: правая кнопка или Shift+Enter
+        visible: tile.large; spacing: root.cross.u(3); anchors { right: parent.right; top: parent.top; margins: root.cross.u(10) }
+        Repeater { model: 3; Rectangle { width: Math.max(2, Math.round(root.cross.u(3))); height: width; color: tile.d.on ? root.pal.mix(root.pal.ink, root.pal.inv, 0.55) : root.pal.sub } }
+      }
       NdT { visible: tile.large; cross: root.cross; px: 12; cy: 60; size: 12.5; w: 164; text: tile.large ? tile.d.s : ""; color: tile.d.on ? root.pal.mix(root.pal.ink, root.pal.inv, 0.55) : root.pal.sub }
       NdT { visible: !tile.large; cross: root.cross; cx: 44; cy: tile.d.s ? 22 : 31; size: 12.5; w: 82; text: tile.large ? "" : tile.d.t; font.weight: Font.Medium; color: tile.d.on ? root.pal.inv : root.pal.ink }
       NdT { visible: !tile.large && !!tile.d.s; cross: root.cross; cx: 44; cy: 41; size: 10.5; w: 82; text: tile.d.s || ""; color: tile.d.on ? root.pal.mix(root.pal.ink, root.pal.inv, 0.55) : root.pal.sub }

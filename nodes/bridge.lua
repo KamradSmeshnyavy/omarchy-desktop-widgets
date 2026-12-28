@@ -3,7 +3,7 @@
 -- не меняются; после его перезагрузки мост ставится заново. Опроса нет: координаты уходят только при событиях, а
 -- таймер работает, лишь пока зажата кнопка мыши или (если включён квадрат у курсора) Super.
 --
---   NodesBridge.start({ ring = false, hide = true, lone = true, mark = true, lines = true, ticks = true, keys = false, wheel = true })
+--   NodesBridge.start({ ring = false, hide = true, lone = true, mark = true, lines = true, ticks = true, keys = false, wheel = true, swipe = 1, dodge = true })
 --   NodesBridge.again() — прислать всё заново
 --   NodesBridge.stop()
 --
@@ -16,6 +16,7 @@
 --   nd game on|off               ответ на NodesBridge.game()
 --   nd key type|gap|back;  nd key mod <МОД+…>;  nd key press <МОД+…+КЛАВИША>    показ клавиш (keys = true)
 --   nd vol <±шагов> <pid> <экран> x y w h <класс>    колесо громкости окна;  без окна — nd vol none
+--   nd edge <±шагов>             громкость жестом: Super + четыре пальца вверх и вниз (swipe — скорость, 0 — нет)
 --   nd wheel on <экран>;  nd wheel off    ловить прокрутку (wheel = true)
 --   nd over 1|0                  ответ на NodesBridge.over(): под курсором окно
 --   nd emoji|shot <экран> x y    открыть у курсора (точка — внутри экрана)
@@ -270,7 +271,54 @@ function N.game(on)
 	send("game " .. (N.gamed and "on" or "off"))
 end
 
+-- ── закреплённое окно (видео поверх, звонок) уступает курсору ──
+-- Опроса нет: фокус идёт за мышью, и окно, на которое она зашла, становится активным. Зажатый Alt — дать до него дойти,
+-- Super — его тащат. Отъезжает к другому краю, где курсора нет; фокус возвращается окну, что было до него.
+local function dodge()
+	if not N.opts.dodge or N.drag or held() or hl.is_key_down("Alt_L") or hl.is_key_down("Alt_R") then return end
+	local w, c = hl.get_active_window(), hl.get_cursor_pos()
+	local m = w and w.monitor
+	if not (w and w.mapped and w.pinned and w.floating and m and c) or (tonumber(w.fullscreen) or 0) > 0 then return end
+	local x, y, sx, sy = w.at.x, w.at.y, w.size.x, w.size.y
+	local function on(px, py) return c.x >= px - 24 and c.x < px + sx + 24 and c.y >= py - 24 and c.y < py + sy + 24 end
+	if not (c.x >= x and c.x < x + sx and c.y >= y and c.y < y + sy) then return end
+	local mw, mh = m.width / m.scale, m.height / m.scale
+	local rx, ry = m.x + m.x + mw - x - sx, m.y + m.y + mh - y - sy -- напротив
+	local pad = 24
+	local lx, hx, ly, hy = m.x + pad, m.x + mw - sx - pad, m.y + pad, m.y + mh - sy - pad
+	for _, p in ipairs({ { rx, y }, { x, ry }, { rx, ry }, { lx, y }, { hx, y }, { x, ly }, { x, hy }, { lx, ly }, { hx, ly }, { lx, hy }, { hx, hy } }) do
+		if not on(p[1], p[2]) then
+			local a = "address:" .. w.address
+			hl.dispatch(hl.dsp.window.move({ x = n(p[1]), y = n(p[2]), window = a }))
+			local old = hl.get_last_window()
+			if old and old.address ~= w.address and old.mapped and old.workspace and m.active_workspace and old.workspace.id == m.active_workspace.id then
+				hl.dispatch(hl.dsp.focus({ window = "address:" .. old.address }))
+			end
+			return
+		end
+	end
+end
+
+-- ── громкость жестом ──
+-- У автора видео — три пальца, но здесь ими перетаскивают окна (drag_3fg): поэтому четыре и с Super
+local SWIPE = { fingers = 4, direction = "vertical", mods = "SUPER" }
+function N.swiped(dy) -- пальцы прошли dy: вверх — громче, шаг 2 % на каждые 12 точек
+	N.way = (N.way or 0) - dy * (N.opts.swipe or 0) / 12
+	local k = N.way >= 0 and math.floor(N.way) or math.ceil(N.way)
+	if k ~= 0 then N.way = N.way - k; send("edge " .. k) end
+end
+local function gesture(on)
+	if (N.swipe or false) == on then return end
+	local g = { action = "unset" }
+	if on then
+		g.action = { start = function() N.way = 0 end, update = function(e) if NodesBridge == N then N.swiped(e.delta and e.delta.y or 0) end end, finish = function() end }
+	end
+	for k, v in pairs(SWIPE) do g[k] = v end
+	if pcall(hl.gesture, g) then N.swipe = on end
+end
+
 function N.stop()
+	gesture(false)
 	drop(); unring(); N.wants = {}; N.veil(false)
 	if N.gamed then N.game(false) end
 	if N.armed then send("wheel off") end
@@ -288,6 +336,8 @@ function N.start(opts)
 		"monitor.layout_changed", "layer.opened", "layer.closed", "config.props_refreshed" }) do
 		N.subs[#N.subs + 1] = hl.on(e, soon)
 	end
+	if opts.dodge then N.subs[#N.subs + 1] = hl.on("window.active", function() hl.timer(dodge, { timeout = 1, type = "oneshot" }) end) end
+	if (opts.swipe or 0) > 0 then gesture(true) end
 	-- Клавиши раскладки (поменять местами, расширить с клавиатуры) событий не шлют: с зажатым Super смотрим после каждой
 	N.subs[#N.subs + 1] = hl.on("input.keyboard.key", function(code, _, state)
 		wheel(code, state == 1)

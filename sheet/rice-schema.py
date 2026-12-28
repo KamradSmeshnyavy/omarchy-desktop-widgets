@@ -18,7 +18,7 @@ OUT = HERE / "SchemaRice.js"
 WIDGETS = "~/.config/omarchy/widgets.json"
 # роли цвета, понятные всем плагинам; свой #hex по-прежнему задаётся в Customizer
 ROLES = ["foreground", "accent", "muted", "background", "urgent"]
-UNITS = {"glyphDuration": " ms", "glyphThickness": " px", "ndCardTime": " s", "ndDim": " %", "ndDrift": " px", "ndTilt": "°", "ndBob": " px", "ndLockTilt": "°", "ndLockBack": " s", "ndOsdDim": " %", "ndHoleSize": " px", "ndVolStep": " %", "ndWaterGoal": " ml", "ndGlass": " ml", "ndGreyAt": " %", "ndStoryLen": " s", "ndTimer": " min", "ndChimeVol": " %", "ndRingFor": " s", "ndRipple": " s", "windowTapeMain": "×", "windowTapeSide": "×", "border.thickness": " px", "border.rounding": " px", "border.smoothing": " px",
+UNITS = {"glyphDuration": " ms", "glyphThickness": " px", "ndCardTime": " s", "ndDim": " %", "ndDrift": " px", "ndTilt": "°", "ndBob": " px", "ndLockTilt": "°", "ndLockBack": " s", "ndOsdDim": " %", "ndHoleSize": " px", "ndVolStep": " %", "ndWaterGoal": " ml", "ndGlass": " ml", "ndGreyAt": " %", "ndStoryLen": " s", "ndTimer": " min", "ndChimeVol": " %", "ndRingFor": " s", "ndRipple": " s", "ndRingSize": " px", "ndRingLine": " px", "ndRingPop": " ms", "ndSwipeVol": "×", "windowNiriWidth": "×", "niriZoom": "×", "windowTapeMain": "×", "windowTapeSide": "×", "border.thickness": " px", "border.rounding": " px", "border.smoothing": " px",
          "appearance.scale.ui": "×", "appearance.animScale": "×"}
 # написаны в SchemaShared.js руками (раздел HEX)
 BY_HAND = {"activity", "activityVolume"}

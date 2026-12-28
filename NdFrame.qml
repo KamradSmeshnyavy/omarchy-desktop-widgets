@@ -20,11 +20,13 @@ Scope {
   readonly property bool centres: host.flag("ndCentre")
   readonly property bool ringOn: host.flag("ndRing")
   readonly property bool lone: host.flag("ndLone")
+  function num(key, or) { var v = Number(host.value(key)); return isNaN(v) ? or : v }
   NdPal { id: ndPal }
 
   // ── мост ──
   readonly property string bridge: decodeURIComponent(String(Qt.resolvedUrl("nodes/bridge.lua")).replace("file://", ""))
-  readonly property string want: on ? "dofile('" + bridge + "'); NodesBridge.start({ wheel = true, ring = " + ringOn + ", hide = true, lone = " + lone
+  readonly property string want: on ? "dofile('" + bridge + "'); NodesBridge.start({ wheel = true, ring = " + ringOn + ", hide = " + (host.value("ndRingHide") !== false) + ", lone = " + lone
+    + ", swipe = " + num("ndSwipeVol", 1) + ", dodge = " + host.flag("ndDodge")
     + ", mark = " + marks + ", lines = " + lines + ", ticks = " + host.flag("ndTicks") + ", keys = " + host.flag("ndKeys") + " })" : ""
   readonly property string off: "if NodesBridge then NodesBridge.stop() end"
   onWantChanged: Qt.callLater(load)
@@ -148,7 +150,7 @@ Scope {
       Behavior on lit { NumberAnimation { duration: desk.held ? 70 : 110 } }
       readonly property bool ringHere: root.ring !== null && root.ring.x >= ox && root.ring.x < ox + sw && root.ring.y >= oy && root.ring.y < oy + sh
       property real pop: ringHere ? 1 : 0
-      Behavior on pop { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+      Behavior on pop { NumberAnimation { duration: root.num("ndRingPop", 140); easing.type: Easing.OutCubic } }
       property point ringAt: Qt.point(0, 0)
       Connections { target: root; function onRingChanged() { if (root.ring) desk.ringAt = Qt.point(root.ring.x - desk.ox, root.ring.y - desk.oy) } }
 
@@ -232,12 +234,12 @@ Scope {
 
         Rectangle {
           visible: desk.pop > 0.01
-          width: Math.round(68 * desk.k); height: width
+          width: Math.round(root.num("ndRingSize", 68) * desk.k); height: width
           x: Math.round(desk.ringAt.x - width / 2); y: Math.round(desk.ringAt.y - height / 2)
           scale: 0.6 + 0.4 * desk.pop
           opacity: desk.pop
           color: "transparent"
-          border { width: 2; color: ndPal.ink }
+          border { width: root.num("ndRingLine", 2); color: ndPal.ink }
         }
       }
     }

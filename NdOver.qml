@@ -34,9 +34,12 @@ Item {
   readonly property int most: Hyprland.workspaces.values.reduce((n, w) => Math.max(n, Math.min(20, w.id)), 10)
   readonly property string here: { var m = Hyprland.monitorFor(screen); return m && m.activeWorkspace ? String(m.activeWorkspace.name) : "1" }
   readonly property real ratio: screen ? screen.height / screen.width : 0.5625
-  readonly property real ch: Math.round(310 * ratio)
+  // столов в ряду и ширина карточки: ряд всегда во всю ширину (с видео — пять по 310)
+  readonly property int per: Math.max(4, Math.min(8, Math.round(Number(cross.host.value("ndOverRow")) || 5)))
+  readonly property real cw: (1650 - 25 * (per - 1)) / per
+  readonly property real ch: Math.round(cw * ratio)
   readonly property real sh: Math.round(193 * ratio)
-  readonly property int lines: Math.ceil(most / 5)
+  readonly property int lines: Math.ceil(most / per)
   readonly property real tall: 144 + lines * (ch + 46) + 8 + sh + 34      // от верха шапки до подсказок
   readonly property real upper: -Math.round(tall / 2) - 8
   readonly property real lower: upper + tall
@@ -45,7 +48,7 @@ Item {
   // карточка: { key, name, label, x, y, w, h }
   readonly property var cards: {
     var out = []
-    for (var i = 0; i < most; i++) out.push({ key: String(i + 1), label: cross.two(i + 1), x: -824 + 335 * (i % 5), y: rowTop(Math.floor(i / 5)), w: 310, h: ch, row: Math.floor(i / 5) })
+    for (var i = 0; i < most; i++) out.push({ key: String(i + 1), label: cross.two(i + 1), x: -824 + (cw + 25) * (i % per), y: rowTop(Math.floor(i / per)), w: cw, h: ch, row: Math.floor(i / per) })
     pal.tickPads([]).forEach((p, j) => out.push({ key: "special:" + p.slice(1), label: ["A", "S", "D"][j] || p.slice(1, 3).toUpperCase(), x: -824 + 218 * j, y: padTop, w: 193, h: sh, row: lines, pad: true }))
     return out
   }
@@ -199,7 +202,8 @@ Item {
   }
 
   // ── окна ──
-  Timer { id: pulse; interval: 1000; repeat: true; running: root.live && !root.held }
+  readonly property bool moving: cross.host.value("ndOverLive") !== false     // выключено — один снимок на окно
+  Timer { id: pulse; interval: 1000; repeat: true; running: root.live && root.moving && !root.held }
   Repeater {
     // ключ — само окно: при перестановке снимок не начинается заново
     model: ScriptModel { values: root.wins }
@@ -220,7 +224,7 @@ Item {
         id: snap
         anchors { fill: parent; margins: 1 }
         captureSource: root.live ? pv.modelData.wayland : null
-        live: pv.on
+        live: pv.on && root.moving
         constraintSize: Qt.size(width, height)
         opacity: hasContent ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 140 } }

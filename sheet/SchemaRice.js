@@ -35,6 +35,12 @@ var SECTIONS = [
         {"type": "choice", "key": "w.starmapNav", "label": "Controls", "cap": "rice:space", "hint": "controls it opens with — route (h/l along the workspace route, k/j to the uncharted belt, arrows show where a key leads) · free (WASD flight like the original); F switches", "options": [{"v": "route", "l": "Route", "dflt": true}, {"v": "free", "l": "Free"}]},
         {"type": "toggle", "key": "w.starmapSpin", "label": "Spinning planets", "cap": "rice:space", "hint": "planets spin inside a system (30 steps a second; costs GPU while you look)", "dflt": false}
     ] },
+    { label: "Niri mode", controls: [
+        {"type": "slider", "key": "w.niriZoom", "label": "Overview scale", "cap": "rice:nodes", "hint": "how small a workspace gets", "min": 0.25, "max": 0.75, "step": 0.05, "unit": "×", "dflt": 0.5},
+        {"type": "slider", "key": "cz.windowNiriWidth", "label": "Column width", "cap": "rice:nodes", "hint": "Niri mode (Super+Ctrl+Alt+P): width of a new column", "min": 0.3, "max": 1, "step": 0.05, "unit": "×", "dflt": 0.5},
+        {"type": "toggle", "key": "cz.windowNiriFill", "label": "Lone column fills", "cap": "rice:nodes", "hint": "a lone column fills the screen", "dflt": true},
+        {"type": "toggle", "key": "cz.windowNiriCenter", "label": "Focus in the middle", "cap": "rice:nodes", "hint": "the focused column always stays in the middle", "dflt": false}
+    ] },
     { label: "Guardian", controls: [
         {"type": "choice", "key": "w.gdFigure", "label": "Super+M figure", "cap": "rice:guardian", "hint": "figure in the middle of Super+M — core (faceted core) · emblem (sign of the element) · laptop; the S key there switches it too", "options": [{"v": "core", "l": "Core", "dflt": true}, {"v": "emblem", "l": "Emblem"}, {"v": "laptop", "l": "Laptop"}]},
         {"type": "choice", "key": "w.gdHud", "label": "HUD on the desktop", "cap": "rice:guardian", "hint": "HUD on the desktop — empty (only on an empty workspace) · always (under the windows too) · off. While it is on, the corner widgets are hidden", "options": [{"v": "empty", "l": "Empty", "dflt": true}, {"v": "always", "l": "Always"}, {"v": "off", "l": "Off"}]}
@@ -47,7 +53,16 @@ var SECTIONS = [
     { label: "Moving windows", controls: [
         {"type": "toggle", "key": "w.ndLines", "label": "Edge lines and sizes", "cap": "rice:nodes", "hint": "edge lines, coordinates and size while a window is moved or resized", "dflt": true},
         {"type": "toggle", "key": "w.ndCentre", "label": "Centre lines", "cap": "rice:nodes", "hint": "centre lines as well while a window is moved or resized", "dflt": true},
-        {"type": "toggle", "key": "w.ndRing", "label": "Square at the pointer", "cap": "rice:nodes", "hint": "a square around the pointer while SUPER is held", "dflt": false}
+        {"type": "toggle", "key": "w.ndRing", "label": "Square at the pointer", "cap": "rice:nodes", "hint": "a square around the pointer while SUPER is held", "dflt": false},
+        {"type": "toggle", "key": "w.ndRingHide", "label": "Hide the pointer", "cap": "rice:nodes", "hint": "hide the pointer itself while the square is shown", "dflt": true},
+        {"type": "slider", "key": "w.ndRingSize", "label": "Square size", "cap": "rice:nodes", "hint": "size of the square at the pointer", "min": 30, "max": 160, "step": 2, "unit": " px", "dflt": 68},
+        {"type": "slider", "key": "w.ndRingLine", "label": "Square line", "cap": "rice:nodes", "hint": "line thickness of the square at the pointer", "min": 1, "max": 6, "step": 1, "unit": " px", "dflt": 2},
+        {"type": "slider", "key": "w.ndRingPop", "label": "Square pop-in", "cap": "rice:nodes", "hint": "how fast the square appears (0 — at once)", "min": 0, "max": 500, "step": 20, "unit": " ms", "dflt": 140},
+        {"type": "toggle", "key": "w.ndDodge", "label": "Pinned window dodges", "cap": "rice:nodes", "hint": "a pinned window (Super+O) moves away from the pointer; hold ALT to reach it", "dflt": true}
+    ] },
+    { label: "Overview", controls: [
+        {"type": "slider", "key": "w.ndOverRow", "label": "Workspaces per row", "cap": "rice:nodes", "hint": "workspaces per row in the overview", "min": 4, "max": 8, "step": 1, "unit": "", "dflt": 5},
+        {"type": "toggle", "key": "w.ndOverLive", "label": "Live previews", "cap": "rice:nodes", "hint": "live windows in the overview; off — one still picture per window, lighter", "dflt": true}
     ] },
     { label: "Workspace ticks", controls: [
         {"type": "toggle", "key": "w.ndTicks", "label": "Ticks at the edge", "cap": "rice:nodes", "hint": "workspace ticks at the screen edge, scratchpads at the bottom", "dflt": true},
@@ -68,6 +83,7 @@ var SECTIONS = [
         {"type": "slider", "key": "w.ndVolStep", "label": "Window volume step", "cap": "rice:nodes", "hint": "step of the window volume, SUPER+SHIFT+scroll", "min": 1, "max": 10, "step": 1, "unit": " %", "dflt": 3},
         {"type": "text", "key": "w.ndNotes", "label": "Notes folder", "cap": "rice:nodes", "hint": "folder for the notes, an Obsidian vault will do", "dflt": "~/Notes"},
         {"type": "toggle", "key": "w.ndEdgeVol", "label": "Volume at the left edge", "cap": "rice:nodes", "hint": "scroll at the left edge of the screen to change the volume", "dflt": true},
+        {"type": "slider", "key": "w.ndSwipeVol", "label": "Volume swipe", "cap": "rice:nodes", "hint": "volume with SUPER and four fingers up or down — speed (0 — off)", "min": 0, "max": 3, "step": 0.25, "unit": "×", "dflt": 1},
         {"type": "toggle", "key": "w.ndSounds", "label": "Interface sounds", "cap": "rice:nodes", "hint": "ticks when moving through the centre and the settings — needs sounds on and the Nodes sound pack", "dflt": true}
     ] },
     { label: "Timer", controls: [
@@ -133,4 +149,4 @@ var SECTIONS = [
         {"type": "slider", "key": "cz.windowTapeSide", "label": "Side window height", "cap": "rice:nodes", "hint": "height of a side window", "min": 0.3, "max": 1, "step": 0.05, "unit": "×", "dflt": 0.85}
     ] }
 ]
-var COLUMNS = [["Frame and bar", "Star map", "Guardian", "Desktop and corners", "Vitreus", "Glyph light", "DOT-MATRIX"], ["Bar modules", "Moving windows"], ["Desktop", "Workspace ticks", "Centre", "Tools", "Timer", "Node mode", "Music", "Low battery", "Lock, volume, sudo", "Tape layout"]]
+var COLUMNS = [["Frame and bar", "Star map", "Niri mode", "Guardian", "Vitreus", "Glyph light", "DOT-MATRIX"], ["Bar modules", "Desktop and corners"], ["Desktop", "Moving windows", "Overview", "Workspace ticks", "Centre", "Tools", "Timer", "Node mode", "Music", "Low battery", "Lock, volume, sudo", "Tape layout"]]

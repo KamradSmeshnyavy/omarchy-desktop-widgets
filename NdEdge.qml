@@ -1,10 +1,11 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 
 // Громкость у левого края экрана в райсе Nodes: курсор к самому краю — вдоль него тонкая линия с уровнем и подписью VOL,
-// прокрутка там же её меняет (линия на это время толще). Размеры — с видео 1920×1080. Под полноэкранным окном не мешает.
+// прокрутка там же её меняет (линия на это время толще). Super + четыре пальца вверх и вниз — то же с любого места (мост: nd edge). Размеры — с видео 1920×1080. Под полноэкранным окном не мешает.
 Scope {
   id: root
   required property var host
@@ -15,6 +16,14 @@ Scope {
     if (!audio) return
     if (k > 0) audio.muted = false
     audio.volume = Math.max(0, Math.min(Math.max(1, audio.volume), Math.round((audio.volume + k * 0.02) * 100) / 100))
+  }
+  signal swiped()
+  Connections {
+    target: Hyprland
+    function onRawEvent(e) {
+      if (e.name !== "custom" || e.data.indexOf("nd edge ") !== 0) return
+      root.turn(Math.max(-10, Math.min(10, Number(e.data.slice(8)) || 0))); root.swiped()
+    }
   }
   Variants {
     model: Quickshell.screens
@@ -29,12 +38,13 @@ Scope {
       WlrLayershell.namespace: "omarchy-nodes-edge"
       WlrLayershell.layer: WlrLayer.Top
       WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-      mask: Region { item: hot }
+      mask: Region { item: root.host.flag("ndEdgeVol") ? hot : null }
+      Connections { target: root; function onSwiped() { if (Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === String(win.modelData.name)) { win.busy = true; calm.restart() } } }
       NdPal { id: pl }
       readonly property real k: pl.scale(modelData.width, modelData.height)
       function u(v) { return v * k }
       property bool busy: false
-      Timer { id: calm; interval: 500; onTriggered: win.busy = false }
+      Timer { id: calm; interval: 700; onTriggered: win.busy = false }
       Item {
         id: hot
         width: mouse.hovered ? 16 : 3; height: win.height

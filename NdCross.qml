@@ -74,6 +74,7 @@ Scope {
   }
   property string seed: ""
   function byKeys() { byMouse = false; focusId = "page" }
+  function more(page) { close(); host.openPage(page) }   // страница панели настроек (sheet/SysShared.qml)
   function keysBack() { keys.forceActiveFocus() }   // страница с полями ввода вернула клавиатуру
   function toClock() { page = "clock"; from = ""; if (!byMouse) focusId = "clock" }
   // флаг обзора (Super+`, жест, IPC toggleOverview) всегда говорит правду, как бы страницу ни открыли

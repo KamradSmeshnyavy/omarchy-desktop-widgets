@@ -57,7 +57,15 @@ Item {
     ndCorners: true,            // Nodes: два уголка у активного окна, перелетают к следующему
     ndLines: true,              // Nodes: линии по краям окна и размеры, пока его тащат или растягивают
     ndCentre: true,             // Nodes: и линии через центр этого окна
-    ndRing: false,              // Nodes: квадрат вокруг курсора, пока зажат Super (сам курсор прячется)
+    ndRing: false,              // Nodes: квадрат вокруг курсора, пока зажат Super
+    ndRingHide: true,           // сам курсор на это время прячется
+    ndRingSize: 68,             // сторона квадрата, px
+    ndRingLine: 2,              // толщина линии, px
+    ndRingPop: 140,             // появление, мс (0 — сразу)
+    ndOverRow: 5,               // Nodes: столов в ряду обзора
+    ndOverLive: true,           // превью окон в обзоре живые; false — один снимок
+    ndSwipeVol: 1,              // Nodes: громкость жестом Super + четыре пальца, скорость (0 — выключено)
+    ndDodge: true,              // Nodes: закреплённое окно отъезжает от курсора, Alt — дойти до него
     ndDrift: 30,                // Nodes, центр (NdCross.qml): насколько панели уплывают от курсора, пикселей видео
     ndTilt: 3,                  // Nodes, центр: наклон панелей к курсору, градусов; 0 — всегда ровно
     ndDim: 50,                  // Nodes, центр: притемнение стола под панелями, %
@@ -159,6 +167,7 @@ Item {
     // Обзор столов: grid — сетка столов с живыми окнами (Overview), starmap — звёздная карта Space (OverviewStarmap),
     // voyage — его звёздная карта, table — все окна таблицей (OverviewTable, Retro CRT), tree — дерево tmux (OverviewHx, HEX), nodes — карточки на линиях (NdOver)
     overviewStyle: "auto",
+    niriZoom: 0.5,              // обзор niri: во сколько раз отдаляется стол
     bootIntro: true,           // заставка Modern при входе в сеанс (BootModern.qml), раз за вход
     settingsSkin: "auto",       // облик панели настроек (Super+Alt+I): auto — по райсу, или space, vitreus, crt, modern, rumda, yami, bruteon, cozytile, surface, unit3, dotmatrix, glyph
     // звёздная карта: начальный режим управления (route — по трассе, free — свободный полёт; F переключает) и вращение планет
@@ -174,7 +183,17 @@ Item {
   function value(key) {
     var v = raw[key]
     v = v === undefined || v === null ? defaults[key] : v
+    if (key === "overviewStyle" && v === "auto" && niri) return "niri"   // режим niri — свой обзор у любого райса
     return v === "auto" && partDefaults.default[key] !== undefined ? partFor(key) : v
+  }
+  // режим niri: его включает hypr/niri.lua в Customizer и пишет «on» / «off» в файл
+  property bool niri: false
+  FileView {
+    path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/omarchy/niri"
+    printErrors: false; watchChanges: true
+    onFileChanged: reload()
+    onLoaded: root.niri = text().trim() === "on"
+    onLoadFailed: root.niri = false
   }
   // Части райса со значением auto: вид выбирается по активному райсу (style.json "rice" — пишет вкладка «Райсы»
   // Customizer), без райса — по стилю (style.json "id"); стиль liquid — облик Vitreus.
@@ -502,6 +521,7 @@ Item {
     return sheetFiles[v] ? v : "space"
   }
   readonly property var sheetItem: sheetLoader.item
+  function openPage(page) { SheetUi.Ui.sheet = page; prefsOpen = true }
   onPrefsOpenChanged: {
     if (prefsOpen && !sheetOn) { sheetSkin = skinNow(); SheetUi.Ui.skin = sheetSkin; SheetUi.Ui.target = root.focusedScreen; sheetOn = true }
     else if (!prefsOpen && sheetOn && sheetItem) sheetItem.close()
@@ -606,7 +626,7 @@ Item {
       modernIslandItem.show(page, g[0], g[1], g[2], g[3], align, mode === "hover")
     }
     // открыть панель настроек на странице (кнопка FILTER пикера SCREENS → screen)
-    function openPrefsPage(page: string): void { SheetUi.Ui.sheet = page; root.prefsOpen = true }
+    function openPrefsPage(page: string): void { root.openPage(page) }
     // Clip: история буфера обмена (cliphist) в виде glyph-rice
     function clip(): void {
       if (root.brute("toggle", "clipboard")) return
@@ -884,7 +904,7 @@ Item {
   // инструменты Nodes: громкость окна, рентген окон (вместо HxXray), эмодзи, снимок с подписью, таймер, показ клавиш, «чёрная дыра»
   readonly property var ndTimer: ndTime.item
   LazyLoader { active: root.rice === "nodes"; NdVol { host: root } }
-  LazyLoader { active: root.rice === "nodes" && root.flag("ndEdgeVol"); NdEdge { host: root } }
+  LazyLoader { active: root.rice === "nodes" && (root.flag("ndEdgeVol") || Number(root.value("ndSwipeVol")) > 0); NdEdge { host: root } }
   LazyLoader { active: root.rice === "nodes"; NdLow { host: root } }
   LazyLoader { id: ndHub; active: root.rice === "nodes"; NdHub { host: root } }         // режим узлов: Super+U
   LazyLoader { id: ndLyrics; active: root.rice === "nodes"; NdLyrics { host: root } }   // текст песни: Super+Y
@@ -946,6 +966,13 @@ Item {
   LazyLoader {
     active: root.overviewOpen && root.value("overviewStyle") === "starmap"
     OverviewStarmap { host: root }
+  }
+
+  // niri — стол отдаляется, столы стопкой, вся лента окон (OverviewNiri.qml); живёт, пока не доиграет приближение
+  LazyLoader {
+    active: root.value("overviewStyle") === "niri" && (root.overviewOpen || (niriView.item && niriView.item.up))
+    id: niriView
+    OverviewNiri { host: root }
   }
 
   // table — все окна таблицей (Retro CRT, его Overview)

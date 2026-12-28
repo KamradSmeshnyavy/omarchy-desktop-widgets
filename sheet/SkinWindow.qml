@@ -24,7 +24,8 @@ PanelWindow {
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
   property Item region: null
-  readonly property var tabs: SheetCore.tabs
+  property var extra: []             // страницы облика впереди общих (SheetNd — системные из SysShared)
+  readonly property var tabs: extra.concat(SheetCore.tabs)
   property string tab: tabs.indexOf(Ui.sheet) !== -1 ? Ui.sheet : "core"
   property int dir: 1
   property real k: 0
