@@ -111,9 +111,8 @@ Scope {
     id: cava
     running: root.on && root.playing
     // source = auto у pipewire слушает не вывод (одни нули) — берём имя текущего устройства вывода
-    command: ["bash", "-c", "src=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/.*node.name = \"\\(.*\\)\"/\\1/p' | head -1); " +
-      "exec cava -p <(printf '%s' \"${1//@SINK@/${src:-auto}}\")", "omarchy-mono-kurve",
-      ["[general]", "bars = " + root.kBars, "framerate = 30", "[input]", "method = pipewire", "source = @SINK@",
+    command: ["bash", "-c", "exec cava -p <(printf '%s' \"$1\")", "omarchy-mono-kurve",
+      ["[general]", "bars = " + root.kBars, "framerate = 30", "[input]", "method = pipewire", "source = auto",
        "[output]", "method = raw", "raw_target = /dev/stdout", "data_format = ascii", "ascii_max_range = " + root.kBlocks,
        "bar_delimiter = 59", "frame_delimiter = 10", "[smoothing]", "noise_reduction = 70", ""].join("\n")]
     onRunningChanged: if (!running) { root.levels = []; root.lastRaw = ""; root.audible = false }

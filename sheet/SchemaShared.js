@@ -4,6 +4,7 @@
 // наших настроек (home, deck, look, idle, shell) из прежней панели Prefs; опции, которых нет в этом Hyprland, скрыты
 // (caps.missing — от sheet.py state).
 .import "MotionShared.js" as Motion
+.import "SchemaRice.js" as Rice
 
 function slider(key, label, min, max, step, unit, extra) {
     return Object.assign({ type: "slider", key: key, label: label, min: min, max: max, step: step, unit: unit || "" }, extra)
@@ -33,6 +34,39 @@ function wall(k, label, min, max, step, dflt) { return slider("filter." + k, lab
 
 var PAGES = [
     {
+        // настройки включённого райса: SchemaRice.js собирается из settings.json Customizer (rice-schema.py), ниже — свои
+        id: "rice", label: "Rice", icon: "",
+        sections: Rice.SECTIONS.concat([
+            // Mono: ЭЛТ-шейдер терминала (kitty) — его cool-retro-term; omarchy-mono-crt
+            section("Terminal and windows", [
+                choice("mono.crt", "CRT shader", [opt("max", "Max", { dflt: true }), opt("medium", "Medium"), opt("eco", "Eco"), opt("always", "Always on"), opt("off", "Off")], { cap: "mono" }),
+                // Vitreus Glass: окна как бар — от «точь-в-точь» до плотного стекла (omarchy-vitreus-glass)
+                choice("vitreus.glass", "Glass windows", [opt("bar", "Like the bar"), opt("soft", "Soft"), opt("dim", "Dimmed", { dflt: true }),
+                    opt("tinted", "Tinted"), opt("dense", "Dense"), opt("frost", "Frosted")], { cap: "vitreusGlass" })
+            ]),
+            // HEX: ~/.config/omarchy/hex.json (то же — командами :decode и :sound)
+            section("HEX", [
+                choice("hex.decode", "Decode effect", [opt("off", "Off"), opt("text", "Labels"), opt("windows", "Labels, new windows", { dflt: true }),
+                    opt("windows++", "Labels, new and closing windows"), opt("all", "Everything")], { cap: "hex" }),
+                choice("hex.wall", "Live wallpaper moves", [opt("empty", "Empty workspace", { dflt: true }), opt("always", "Always"), opt("ac", "On AC power"),
+                    opt("empty-ac", "Empty + AC"), opt("off", "Still picture")], { cap: "hex" }),
+                choice("hex.view", "Network map shows", [opt(0, "By workspace", { dflt: true }), opt(1, "LAN"), opt(2, "Internet"), opt(3, "Programs")], { cap: "hex" }),
+                toggle("hex.mask", "Hide external addresses", { dflt: true, cap: "hex" }),
+                choice("hex.activity", "Activity sounds", [opt("off", "Off", { dflt: true }), opt("events", "Events"), opt("net", "Traffic"),
+                    opt("keys", "Keys"), opt("all", "Everything")], { cap: "hex" }),
+                slider("hex.activityVolume", "Sound volume", 0, 100, 10, "%", { dflt: 30, cap: "hex", when: { key: "hex.activity", ne: "off" } })
+            ]),
+            // Wired: когда играют ASCII-обои и полоса под баром (~/.config/omarchy/wired.json; замер: обои ≈ 1 Вт,
+            // полоса ≈ 0,6 Вт на весь ноутбук — остановленные показывают первый кадр)
+            section("Wired", [
+                choice("wired.wallAnim", "Animated wallpaper", [opt("always", "Always", { dflt: true }), opt("ac", "On AC power"),
+                    opt("empty", "Empty workspace"), opt("empty-ac", "Empty + AC"), opt("off", "Off")], { cap: "wired" }),
+                choice("wired.strip", "Strip under the bar", [opt("anim", "Animated", { dflt: true }), opt("still", "Still"),
+                    opt("off", "Hidden")], { cap: "wired" })
+            ])
+        ])
+    },
+    {
         id: "screen", label: "Screen", icon: "",
         sections: [
             // режим чтения Customizer (scripts/reading-mode.sh, reading-mode.json) — у всех тем, не только с трубкой
@@ -41,13 +75,6 @@ var PAGES = [
                 choice("reading.tone", "Page", [opt("light", "Light", { dflt: true }), opt("dark", "Dark"), opt("auto", "Theme")]),
                 choice("reading.invert", "Invert", [opt("smart", "By area", { dflt: true }), opt("never", "Never"), opt("always", "Always")]),
                 slider("reading.texture", "Paper texture", 0, 2, 0.25, "", { dflt: 1 })
-            ]),
-            // Mono: ЭЛТ-шейдер терминала (kitty) — его cool-retro-term; omarchy-mono-crt
-            section("Terminal", [
-                choice("mono.crt", "CRT shader", [opt("max", "Max", { dflt: true }), opt("medium", "Medium"), opt("eco", "Eco"), opt("always", "Always on"), opt("off", "Off")], { cap: "mono" }),
-                // Vitreus Glass: окна как бар — от «точь-в-точь» до плотного стекла (omarchy-vitreus-glass)
-                choice("vitreus.glass", "Glass windows", [opt("bar", "Like the bar"), opt("soft", "Soft"), opt("dim", "Dimmed", { dflt: true }),
-                    opt("tinted", "Tinted"), opt("dense", "Dense"), opt("frost", "Frosted")], { cap: "vitreusGlass" })
             ]),
             section("Tube", [
                 toggle("crt.on", "Screen filter", { dflt: true, cap: "crt" }),
@@ -290,26 +317,6 @@ var PAGES = [
                     opt("ascii", "ASCII"), opt("ascii-mono", "ASCII mono")]),
                 slider("look.pitch", "Dot size", 4, 32, 1, " px", { dflt: 10, when: { key: "look.look", ne: "color" } }),
                 slider("look.bright", "Light", 10, 100, 5, "%", { dflt: 100, when: { key: "look.look", ne: "color" } })
-            ]),
-            // HEX: ~/.config/omarchy/hex.json (то же — командами :decode и :sound)
-            section("HEX", [
-                choice("hex.decode", "Decode effect", [opt("off", "Off"), opt("text", "Labels"), opt("windows", "Labels, new windows", { dflt: true }),
-                    opt("windows++", "Labels, new and closing windows"), opt("all", "Everything")], { cap: "hex" }),
-                choice("hex.wall", "Live wallpaper moves", [opt("empty", "Empty workspace", { dflt: true }), opt("always", "Always"), opt("ac", "On AC power"),
-                    opt("empty-ac", "Empty + AC"), opt("off", "Still picture")], { cap: "hex" }),
-                choice("hex.view", "Network map shows", [opt(0, "By workspace", { dflt: true }), opt(1, "LAN"), opt(2, "Internet"), opt(3, "Programs")], { cap: "hex" }),
-                toggle("hex.mask", "Hide external addresses", { dflt: true, cap: "hex" }),
-                choice("hex.activity", "Activity sounds", [opt("off", "Off", { dflt: true }), opt("events", "Events"), opt("net", "Traffic"),
-                    opt("keys", "Keys"), opt("all", "Everything")], { cap: "hex" }),
-                slider("hex.activityVolume", "Sound volume", 0, 100, 10, "%", { dflt: 30, cap: "hex", when: { key: "hex.activity", ne: "off" } })
-            ]),
-            // Wired: когда играют ASCII-обои и полоса под баром (~/.config/omarchy/wired.json; замер: обои ≈ 1 Вт,
-            // полоса ≈ 0,6 Вт на весь ноутбук — остановленные показывают первый кадр)
-            section("Wired", [
-                choice("wired.wallAnim", "Animated wallpaper", [opt("always", "Always", { dflt: true }), opt("ac", "On AC power"),
-                    opt("empty", "Empty workspace"), opt("empty-ac", "Empty + AC"), opt("off", "Off")], { cap: "wired" }),
-                choice("wired.strip", "Strip under the bar", [opt("anim", "Animated", { dflt: true }), opt("still", "Still"),
-                    opt("off", "Hidden")], { cap: "wired" })
             ])
         ]
     },
@@ -329,15 +336,15 @@ var PAGES = [
                 choice("w.settingsPanel", "Super+M", [opt("auto", "Auto"), opt("drawer", "Drawer"), opt("quick", "Quick"), opt("surface", "Surface"), opt("unit3", "Unit-3"), opt("bruteon", "Bruteon"), opt("yami", "Yami"), opt("cozytile", "Cozytile"), opt("rumda", "Rumda"), opt("glassring", "Glass ring"), opt("instrument", "Instrument"), opt("space", "Space"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy"), opt("mono", "Mono"), opt("hex", "HEX")]),
                 choice("w.dashStyle", "Dashboard", [opt("default", "Default"), opt("dotmatrix", "DOT-MATRIX"), opt("vitreus", "Vitreus"), opt("pencils", "Pencils"), opt("rumda", "Rumda"), opt("surface", "Surface"), opt("bruteon", "Bruteon"), opt("unit3", "Unit-3"), opt("yami", "Yami"), opt("cozytile", "Cozytile"), opt("glyph", "Glyph"), opt("space", "Space"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy"), opt("mono", "Mono"), opt("hex", "HEX")]),
                 choice("w.powerStyle", "Power menu", [opt("auto", "Auto"), opt("edge", "Edge"), opt("glyph", "Glyph"), opt("cassini", "Cassini"), opt("cozytile", "Cozytile"), opt("dial", "Dial")]),
-                choice("w.clipboardPanel", "Clipboard", [opt("auto", "Auto"), opt("stock", "Stock"), opt("glyph", "Glyph")]),
-                choice("w.settingsSkin", "Settings sheet", [opt("auto", "Auto"), opt("space", "Space"), opt("vitreus", "Vitreus"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("rumda", "Rumda"), opt("yami", "Yami"), opt("bruteon", "Bruteon"), opt("cozytile", "Cozytile"), opt("surface", "Surface"), opt("unit3", "Unit-3"), opt("dotmatrix", "DOT-MATRIX"), opt("glyph", "Glyph"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy"), opt("mono", "Mono"), opt("hex", "HEX")]),
-                choice("w.overviewStyle", "Overview", [opt("auto", "Auto"), opt("grid", "Grid"), opt("starmap", "3D star map"), opt("voyage", "Voyage"), opt("table", "Table"), opt("modern", "Modern"), opt("tree", "HEX tree")]),
+                choice("w.clipboardPanel", "Clipboard", [opt("auto", "Auto"), opt("stock", "Stock"), opt("glyph", "Glyph"), opt("nodes", "Nodes")]),
+                choice("w.settingsSkin", "Settings sheet", [opt("auto", "Auto"), opt("space", "Space"), opt("vitreus", "Vitreus"), opt("crt", "Retro CRT"), opt("modern", "Modern"), opt("rumda", "Rumda"), opt("yami", "Yami"), opt("bruteon", "Bruteon"), opt("cozytile", "Cozytile"), opt("surface", "Surface"), opt("unit3", "Unit-3"), opt("dotmatrix", "DOT-MATRIX"), opt("glyph", "Glyph"), opt("quest", "Quest"), opt("room", "Cozy Room"), opt("handheld", "Handheld"), opt("fantasy", "Fantasy"), opt("mono", "Mono"), opt("hex", "HEX"), opt("nodes", "Nodes")]),
+                choice("w.overviewStyle", "Overview", [opt("auto", "Auto"), opt("grid", "Grid"), opt("starmap", "3D star map"), opt("voyage", "Voyage"), opt("table", "Table"), opt("modern", "Modern"), opt("tree", "HEX tree"), opt("nodes", "Nodes")]),
                 toggle("w.bootIntro", "Boot animation on login")
             ]),
             section("Pickers and screens", [
-                choice("part.launcher", "Launcher", [opt("modern", "Modern"), opt("crt", "Retro CRT"), opt("space", "Space"), opt("glyph", "Glyph"), opt("dotmatrix", "DOT-MATRIX"), opt("unit3", "Unit-3"), opt("cozytile", "Cozytile"), opt("surface", "Surface"), opt("liquid", "Liquid"), opt("terminal", "Terminal"), opt("constellation", "Constellation"), opt("list", "Stock"), opt("hex", "HEX")]),
+                choice("part.launcher", "Launcher", [opt("modern", "Modern"), opt("crt", "Retro CRT"), opt("space", "Space"), opt("glyph", "Glyph"), opt("dotmatrix", "DOT-MATRIX"), opt("unit3", "Unit-3"), opt("cozytile", "Cozytile"), opt("surface", "Surface"), opt("liquid", "Liquid"), opt("terminal", "Terminal"), opt("constellation", "Constellation"), opt("list", "Stock"), opt("hex", "HEX"), opt("nodes", "Nodes")]),
                 choice("part.picker", "Wallpapers", [opt("modern", "Modern"), opt("crt", "Retro CRT"), opt("space", "Space"), opt("slices", "Slices"), opt("cards", "Cards"), opt("coverflow", "Coverflow"), opt("strip", "Strip"), opt("wide", "Wide"), opt("polaroid", "Polaroid"), opt("honeycomb", "Honeycomb"), opt("dots", "Dots"), opt("nier", "NieR"), opt("glyph", "Glyph"), opt("hex", "HEX")]),
-                choice("part.lock", "Lock screen", [opt("modern", "Modern"), opt("crt", "Retro CRT"), opt("space", "Space"), opt("classic", "Classic"), opt("glyph", "Glyph"), opt("dotmatrix", "DOT-MATRIX"), opt("unit3", "Unit-3"), opt("hex", "HEX")])
+                choice("part.lock", "Lock screen", [opt("modern", "Modern"), opt("crt", "Retro CRT"), opt("space", "Space"), opt("classic", "Classic"), opt("glyph", "Glyph"), opt("dotmatrix", "DOT-MATRIX"), opt("unit3", "Unit-3"), opt("hex", "HEX"), opt("nodes", "Nodes")])
             ])
         ]
     }

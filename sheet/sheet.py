@@ -8,6 +8,7 @@
                             после хука Customizer — как его overrides.lua после стиля).
   animation.*               его анимации: кривая, скорость, вид окон и столов (preset — имя набора).
   w.<ключ>                  настройка виджетов (widgets.json) — твиком Customizer.
+  cz.<ключ>                 любая другая настройка Customizer (файл — из его settings.json) — его твиком.
   look.<ключ>               вид обоев (wallpaper-look.json).
   idle.lock / idle.screensaver   минуты (в shell.json — секунды).
   hex.<ключ>                райс HEX (hex.json): расшифровка, живые обои, звуки активности.
@@ -186,6 +187,10 @@ def state(keys):
             n = k[2:]
             if n in wid:
                 values[k] = wid[n]
+        elif k.startswith("cz."):
+            v = cz_value(k[3:])
+            if v is not None:
+                values[k] = v
         elif k.startswith("look."):
             n = k[5:]
             if n in look:
@@ -229,6 +234,8 @@ def state(keys):
     # Mono: ЭЛТ-шейдер терминала (omarchy-mono-crt) — у тем Mono
     mono = load_cmd(["omarchy-mono-crt", "get"]) or {}
     caps["mono"] = bool(mono.get("active"))
+    # настройки райса (SchemaRice.js): у включённого райса, без него — у стиля
+    caps["rice:" + look_rice()] = True
     # Wired: режимы анимаций ASCII-обоев и полосы под баром (~/.config/omarchy/wired.json) — у райса Wired
     caps["wired"] = cur_rice() == "wired"
     wj = load(CFG / "wired.json", {}) or {}
@@ -331,6 +338,35 @@ def cur_rice():
     return str(s.get("rice") or "")
 
 
+def look_rice():
+    """Чей сейчас облик: райс, а без него — стиль (как Widgets.qml: rice; liquid — Vitreus)."""
+    s = load(CFG / "style.json", {})
+    r = str(s.get("rice") or s.get("id") or "")
+    return "vitreus" if r == "liquid" else r
+
+
+def cz_value(key):
+    """Значение настройки Customizer: файл — у её таблицы в settings.json, вложенный ключ — через точку."""
+    if not CZ_FILES:
+        for t in (load(CZP / "settings.json", {}) or {}).get("tables", []):
+            for it in t["items"]:
+                if "rice" in it:
+                    CZ_FILES[it["key"]] = os.path.expanduser(t["file"])
+    if key not in CZ_FILES:
+        return None
+    d = load(CZ_FILES[key], {})
+    if key in d:
+        return d[key]
+    for p in key.split("."):
+        if not isinstance(d, dict) or p not in d:
+            return None
+        d = d[p]
+    return d
+
+
+CZ_FILES = {}
+
+
 def rice_entry(rid):
     for r in (load(CZP / "rices.json", {}) or {}).get("rices", []):
         if r.get("id") == rid:
@@ -429,6 +465,8 @@ def setv(pairs):
                 anim[n] = v
         elif k.startswith("w."):
             wid_tw.append((k[2:], v))
+        elif k.startswith("cz."):
+            wid_tw.append((k[3:], v))
         elif k.startswith("look."):
             look = look or load(LOOK, {"look": "color", "pitch": 10, "bright": 100})
             look[k[5:]] = v
@@ -511,6 +549,9 @@ def setv(pairs):
     write(SHEET, s)
     write_lua(s)
     for k, v in wid_tw:
+        if v is None:
+            cz("tweak", k, "reset")
+            continue
         cz("tweak", k, "set", json.dumps(v) if isinstance(v, (bool, list, dict)) else str(v))
     if look is not None:
         write(LOOK, look)

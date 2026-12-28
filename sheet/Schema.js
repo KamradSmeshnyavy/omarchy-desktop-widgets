@@ -1,11 +1,13 @@
 .pragma library
 .import "SchemaShared.js" as Base
+.import "SchemaRice.js" as Rice
 
 // Раскладка страниц панели Sheet по колонкам — как его Space/common/Schema.js (github.com/elifouts/Dotfiles, GPL-3.0),
 // без его страницы «land» (земля Space у нас — в теме), плюс наши страницы.
 var shown = Base.shown
 var LAYOUT = {
-    screen: [["Reading", "Terminal"], ["Tube", "Glass"], ["Wallpaper filter"]],
+    rice: [Rice.COLUMNS[0].concat("Terminal and windows", "HEX", "Wired"), Rice.COLUMNS[1], Rice.COLUMNS[2]],
+    screen: [["Reading"], ["Tube", "Glass"], ["Wallpaper filter"]],
     windows: [["Spacing", "Borders", "Opacity"], ["Tiling"], ["Behavior"]],
     effects: [["Blur"], ["Shadow", "Glow", "Focus"]],
     animations: [["Motion", "Details"], ["Curve"]],
@@ -14,7 +16,7 @@ var LAYOUT = {
     home: [["Home screen"], ["Desktop widgets"]],
     deck: [["Deck"]],
     bar: [["Tray"], ["Window title"]],
-    look: [["Wallpaper look"], ["HEX", "Wired"]],
+    look: [["Wallpaper look"]],
     idle: [["Idle"]],
     shell: [["Parts of the rice"], ["Pickers and screens"]]
 }

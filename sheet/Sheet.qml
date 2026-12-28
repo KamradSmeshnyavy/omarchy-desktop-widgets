@@ -59,7 +59,7 @@ PanelWindow {
     function open() { morph.open() }
     function toggle() { morph.leaving ? morph.open() : morph.close() }
     MorphShared { id: morph; openMs: 560; closeMs: 340; onClosed: sheet.done() }
-    property real w: vit ? Math.min(boxW, content.implicitWidth + 210) : Math.min(implicitWidth, Math.max(tabRow.implicitWidth + 96, content.implicitWidth + 48))
+    property real w: vit ? Math.min(boxW, content.implicitWidth + 210) : Math.min(implicitWidth, Math.max(tabRow.implicitWidth + 180, content.implicitWidth + 48))
     property real h: vit ? Math.min(height - 90, Math.max(tabCol.implicitHeight + 76, content.implicitHeight + 80)) : Math.min(implicitHeight, content.implicitHeight + 46)
     Behavior on w { SettleShared { duration: Theme.fast } }
     Behavior on h { SettleShared { duration: Theme.fast } }
@@ -76,7 +76,7 @@ PanelWindow {
         property string key
         property var fallback
         readonly property var raw: StoreShared.values[key]
-        property var current: raw === "" ? options.find(o => o.dflt)?.v : raw ?? fallback
+        property var current: raw === "" || raw === undefined || raw === null ? options.find(o => o.dflt)?.v ?? fallback : raw
         readonly property bool many: options.length > 6
         readonly property var shown: many ? [options.find(o => (o.v ?? o) === current) ?? options[0]] : options
         readonly property bool fits: shown.reduce((n, o) => n + String(o.l ?? o).length * 8.2 + 12, 0) <= width - 158

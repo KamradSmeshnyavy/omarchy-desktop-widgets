@@ -53,6 +53,45 @@ Item {
     weatherAnchor: "right",
     gdFigure: "core",           // Guardian: фигура в центре Super+M — core, emblem, laptop
     gdHud: "empty",             // Guardian: HUD на столе — empty (только на пустом), always, off
+    ndClock: true,              // Nodes: большой номер стола с часами на пустом столе
+    ndCorners: true,            // Nodes: два уголка у активного окна, перелетают к следующему
+    ndLines: true,              // Nodes: линии по краям окна и размеры, пока его тащат или растягивают
+    ndCentre: true,             // Nodes: и линии через центр этого окна
+    ndRing: false,              // Nodes: квадрат вокруг курсора, пока зажат Super (сам курсор прячется)
+    ndDrift: 30,                // Nodes, центр (NdCross.qml): насколько панели уплывают от курсора, пикселей видео
+    ndTilt: 3,                  // Nodes, центр: наклон панелей к курсору, градусов; 0 — всегда ровно
+    ndDim: 50,                  // Nodes, центр: притемнение стола под панелями, %
+    ndBob: 5,                   // Nodes: насколько покачиваются строки лаунчера и буфера обмена, пикселей видео; 0 — стоят
+    ndTicks: true,              // Nodes: отметки столов у верхнего края, scratchpad — у нижнего, окна прокрутки — справа (NdTicks.qml)
+    ndCards: true,              // Nodes: карточка уведомления раскрывается из отметки стола; false — отметка только мигает
+    ndCardTime: 6,              // Nodes: сколько секунд карточка на экране (обе читает kamradsmeshnyavy.notifications/NdNotes.qml)
+    ndSudo: true,               // Nodes: пароль sudo — окном (NdPass.qml), а не в терминале
+    ndKeys: false,              // Nodes: показ нажатых клавиш внизу экрана (NdKeys.qml)
+    ndHole: true,               // Nodes: «чёрная дыра» для файлов в правом верхнем углу (NdHole.qml)
+    ndHoleSize: 90,
+    ndHoleWeb: true,            // … берёт и картинки со страниц (скачивает)
+    ndTimer: 25,                // Nodes: таймер — с какой минуты начинать (NdTimer.qml, NdTime.qml)
+    ndChime: true,
+    ndChimeVol: 70,
+    ndRingFor: 60,              // сколько секунд звонит
+    ndRipple: 1.5,              // толщина расходящихся квадратов
+    ndVolStep: 3,               // Nodes: шаг громкости окна (Super+Shift+колесо), %
+    ndNotes: "",                // Nodes: папка заметок; пусто — ~/Notes
+    ndPair: "USD RUB",          // Nodes, режим узлов (NdHub.qml): какой курс показывать
+    ndWaterGoal: 2000,          // … сколько воды выпить за день, мл; 0 — без панели воды
+    ndGlass: 250,               // … сколько прибавляет один стакан
+    ndSounds: true,             // Nodes: звуки шагов и нажатий (NdSnd.qml) — если в Customizer включены звуки и пакет nodes
+    ndEdgeVol: true,            // Nodes: громкость прокруткой у левого края экрана (NdEdge.qml)
+    ndGrey: true,               // Nodes: серый экран при низком заряде (NdLow.qml)…
+    ndGreyAt: 15,               // …ниже скольких процентов
+    ndSong: true,               // Nodes: что играет — строкой в нижнем левом углу стола (NdSong.qml)
+    ndLyricsSide: "bottom",     // Nodes: текст песни (NdLyrics.qml) — у какого края: bottom top
+    ndRomaji: true,             // … с ромадзи под японскими строками
+    ndStoryName: "",            // Nodes: Spotify Story (NdStory.qml) — имя после «//»; пусто — имя пользователя
+    ndStoryBeat: true,          // … вспышки в такт
+    ndStoryLyrics: false,       // … текст песни вместо ромба
+    ndStoryLen: 15,             // … длина отрывка для записи, с
+    ndLone: true,               // Nodes: одно окно на столе — в раме, с отступами от краёв экрана
     playerStyle: "auto",        // вид панели плеера (Super+Alt+M): auto — по райсу
     playerLyrics: true,         // текст песни в плеере (lrclib.net: уходят исполнитель, название, длина); false — не искать
     photo: false,               // фото-рамка (PhotoWidget): папка photoDir или текущие обои
@@ -118,7 +157,7 @@ Item {
     // Меню выключения: edge — полоса у края (PowerMenu), glyph — столбец слов Doto из glyph-rice (glyph/GlyphPower)
     powerStyle: "auto",
     // Обзор столов: grid — сетка столов с живыми окнами (Overview), starmap — звёздная карта Space (OverviewStarmap),
-    // voyage — его звёздная карта, table — все окна таблицей (OverviewTable, Retro CRT), tree — дерево tmux (OverviewHx, HEX)
+    // voyage — его звёздная карта, table — все окна таблицей (OverviewTable, Retro CRT), tree — дерево tmux (OverviewHx, HEX), nodes — карточки на линиях (NdOver)
     overviewStyle: "auto",
     bootIntro: true,           // заставка Modern при входе в сеанс (BootModern.qml), раз за вход
     settingsSkin: "auto",       // облик панели настроек (Super+Alt+I): auto — по райсу, или space, vitreus, crt, modern, rumda, yami, bruteon, cozytile, surface, unit3, dotmatrix, glyph
@@ -180,7 +219,9 @@ Item {
     // HEX: Super+M — консоль в духе msfconsole (menus/MenuHx.qml)
     "hex":       { settingsSkin: "hex", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "hex", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "tree" },
     // Guardian: Super+M — экран персонажа Destiny 2 (menus/MenuGd.qml), обзор столов — комплекты (OverviewGd.qml)
-    "guardian":  { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "guardian", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "loadouts" }
+    "guardian":  { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "guardian", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "loadouts" },
+    // Nodes: бара нет, стол — NdDesk.qml и NdFrame.qml; свои панели появятся на следующих этапах
+    "nodes":     { settingsSkin: "nodes", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "drawer", powerStyle: "edge", clipboardPanel: "nodes", overviewStyle: "nodes" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -224,8 +265,8 @@ Item {
   })
   readonly property bool anyFree: widgetNames.some(function(n) { return flag(n) && String(value(n + "Anchor")) === "free" })
   // desktopWidgets = false — обычные (на якорях) виджеты не показываются; свободные, которые
-  // расставили руками, остаются. HUD Guardian занимает их углы, поэтому с ним — так же.
-  readonly property bool deskOff: value("desktopWidgets") === false || (rice === "guardian" && value("gdHud") !== "off")
+  // расставили руками, остаются. HUD Guardian занимает их углы, а у Nodes стол пустой, поэтому с ними — так же.
+  readonly property bool deskOff: value("desktopWidgets") === false || (rice === "guardian" && value("gdHud") !== "off") || rice === "nodes"
 
   // Слить ключи в widgets.json (тот же файл правит Customizer — пишем всё содержимое разом).
   function saveKeys(obj) {
@@ -385,8 +426,8 @@ Item {
     && (playing || flag("visualizerIdle"))
   readonly property string cavaConfig: [
     "[general]", "bars = " + bars, "framerate = 30", "sleep_timer = 2",
-    // source = auto у pipewire слушает не вывод (одни нули) — имя устройства вывода подставляется при запуске
-    "[input]", "method = pipewire", "source = @SINK@",
+    // auto — вывод по умолчанию, и при смене устройства тоже; имя устройства cava 1.0 принимает за вход и слушает микрофон
+    "[input]", "method = pipewire", "source = auto",
     "[output]", "method = raw", "raw_target = /dev/stdout", "data_format = ascii",
     "ascii_max_range = 100", "bar_delimiter = 59", "frame_delimiter = 10",
     "[smoothing]", "noise_reduction = 77", ""
@@ -395,8 +436,7 @@ Item {
   Process {
     id: cava
     running: root.cavaWanted
-    command: ["bash", "-c", "src=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/.*node.name = \"\\(.*\\)\"/\\1/p' | head -1); " +
-      "exec cava -p <(printf '%s' \"${1//@SINK@/${src:-auto}}\")", "omarchy-widgets-cava", root.cavaConfig]
+    command: ["bash", "-c", "exec cava -p <(printf '%s' \"$1\")", "omarchy-widgets-cava", root.cavaConfig]
     onRunningChanged: if (!running) root.levels = []
     stdout: SplitParser {
       onRead: data => {
@@ -455,7 +495,7 @@ Item {
   property string sheetSkin: "space"
   readonly property var sheetFiles: ({ space: "Sheet", vitreus: "Sheet", crt: "SheetCrt", modern: "SheetModern", rumda: "SheetRumda",
     yami: "SheetYami", bruteon: "SheetBrute", cozytile: "SheetCozy", surface: "SheetSurface", unit3: "SheetUnit3",
-    dotmatrix: "SheetDots", glyph: "SheetGlyph", quest: "SheetQuest", room: "SheetRoom", handheld: "SheetHh", fantasy: "SheetFx", mono: "SheetMono", wired: "SheetWired", hex: "SheetHx" })
+    dotmatrix: "SheetDots", glyph: "SheetGlyph", quest: "SheetQuest", room: "SheetRoom", handheld: "SheetHh", fantasy: "SheetFx", mono: "SheetMono", wired: "SheetWired", hex: "SheetHx", nodes: "SheetNd" })
   function skinNow() {
     var v = String(value("settingsSkin") || "auto")
     if (v === "auto") v = String(partFor("settingsSkin") || "space")
@@ -490,6 +530,8 @@ Item {
   onOverviewOpenChanged: {
     if (overviewOpen) { dashboardOpen = false; settingsOpen = false; powerOpen = false }
     if (value("overviewStyle") === "voyage") voyageToggle(overviewOpen)
+    // Nodes: обзор — страница центра; закрытие самого центра снимает флаг, и сюда приходит уже закрытый
+    if (value("overviewStyle") === "nodes" && ndCross.item && overviewOpen !== (ndCross.item.open && ndCross.item.page === "over")) ndCross.item.command("over")
   }
   onSettingsOpenChanged: {
     // AngelOS: Super+M — его sidebar.exe (хост angelOS); «Пуск» — на Super+Space (omarchy-angelos space)
@@ -525,10 +567,18 @@ Item {
       root.settingsSection = name; root.settingsOpen = true
     }
     // рентген окон (HxXray.qml): on / off — нажали и отпустили клавишу (n — номер нажатия), toggle — без удержания
-    function xray(how: string, n: string): void { hxXray.command(how, n) }
+    function xray(how: string, n: string): void { if (how === "off" || !ndInfo.item) hxXray.command(how, n); if (ndInfo.item) ndInfo.item.command(how, n) }
     // командная строка (HxCmd.qml): cmd — открыть или закрыть, cmdText — открыть с готовым началом («vol »)
     function cmd(): void { hxCmd.toggle() }
     function cmdText(text: string): void { hxCmd.open(text) }
+    // Nodes: режим узлов (hub: toggle open close | water undo — стакан воды без открытия | reset), текст песни, Spotify Story
+    function hub(what: string): void { if (ndHub.item) ndHub.item.command(what) }
+    function lyrics(what: string): void { if (ndLyrics.item) ndLyrics.item.command(what) }
+    function story(what: string): void { if (ndStory.item) ndStory.item.command(what) }
+    // центр Nodes (NdCross.qml): toggle | open | close | all | mixer | inbox | music | system; страницы — apps | clip | over | timer | note
+    // окно пароля sudo Nodes (NdPass.qml): зовёт scripts/bin/omarchy-askpass; не «ok» — спросит в терминале
+    function sudo(job: string): string { return ndPass.item ? ndPass.item.ask(job) : "off" }
+    function cross(what: string): void { if (ndCross.item) ndCross.item.command(what) }
     function togglePower(): void { if (!root.brute("toggle", "power")) root.powerOpen = !root.powerOpen }
     function openPower(): void { if (!root.brute("open", "power")) root.powerOpen = true }
     function closePower(): void { root.powerOpen = false }
@@ -561,6 +611,7 @@ Item {
     function clip(): void {
       if (root.brute("toggle", "clipboard")) return
       if (root.value("clipboardPanel") === "glyph") glyphClip.toggle()
+      else if (root.value("clipboardPanel") === "nodes" && ndCross.item) ndCross.item.command("clip")
       else Quickshell.execDetached(["omarchy-shell", "shell", "toggle", "omarchy.clipboard"])
     }
     function toggleDeck(): void { root.deckOn = root.deckOn !== "" ? "" : (root.focusedScreen ? String(root.focusedScreen.name) : "") }
@@ -825,6 +876,27 @@ Item {
   MenuShell { host: root; kind: "guardian"; source: Qt.resolvedUrl("menus/MenuGd.qml"); dim: 0.5 }
   LazyLoader { active: root.gdDash; DashGd { host: root } }
   LazyLoader { active: root.rice === "guardian" && root.value("gdHud") !== "off"; GdHud { host: root } }
+  // Nodes: номер пустого стола (NdDesk.qml), уголки и линии у окон (NdFrame.qml, мост к Hyprland — nodes/bridge.lua)
+  LazyLoader { active: root.rice === "nodes"; NdDesk { host: root } }
+  LazyLoader { active: root.rice === "nodes"; NdFrame { host: root } }
+  LazyLoader { id: ndPass; active: root.rice === "nodes"; NdPass { host: root } }      // окно пароля sudo (omarchy-sudo)
+  // инструменты Nodes: громкость окна, рентген окон (вместо HxXray), эмодзи, снимок с подписью, таймер, показ клавиш, «чёрная дыра»
+  readonly property var ndTimer: ndTime.item
+  LazyLoader { active: root.rice === "nodes"; NdVol { host: root } }
+  LazyLoader { active: root.rice === "nodes" && root.flag("ndEdgeVol"); NdEdge { host: root } }
+  LazyLoader { active: root.rice === "nodes"; NdLow { host: root } }
+  LazyLoader { id: ndHub; active: root.rice === "nodes"; NdHub { host: root } }         // режим узлов: Super+U
+  LazyLoader { id: ndLyrics; active: root.rice === "nodes"; NdLyrics { host: root } }   // текст песни: Super+Y
+  LazyLoader { id: ndStory; active: root.rice === "nodes"; NdStory { host: root } }     // Spotify Story: Super+Ctrl+Y
+  LazyLoader { active: root.rice === "nodes" && root.flag("ndSong"); NdSong { host: root } }
+  LazyLoader { id: ndInfo; active: root.rice === "nodes"; NdInfo { host: root } }
+  LazyLoader { active: root.rice === "nodes"; NdEmoji { host: root } }
+  LazyLoader { active: root.rice === "nodes"; NdShot { host: root } }
+  LazyLoader { id: ndTime; active: root.rice === "nodes"; NdTimer { host: root } }
+  LazyLoader { active: root.rice === "nodes" && root.flag("ndKeys"); NdKeys { host: root } }
+  LazyLoader { active: root.rice === "nodes" && root.flag("ndHole"); NdHole { host: root } }
+  LazyLoader { id: ndCross; active: root.rice === "nodes"; NdCross { host: root } }   // центр: Super+Space
+  LazyLoader { active: root.rice === "nodes" && root.flag("ndTicks"); NdTicks { host: root } }   // отметки столов у края
   LazyLoader { active: playerHost.style === "guardian"; GdInspect { host: root; card: playerHost } }
   // плеер райса по Super+Alt+M (playerStyle)
   PlayerHost { id: playerHost; host: root }

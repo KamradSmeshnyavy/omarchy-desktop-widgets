@@ -27,6 +27,7 @@ QtObject {
   readonly property string key: artist + "|" + title
   property string loadedKey: ""
   property string pendingKey: ""
+  property var plainOnly: null
   property var cache: ({})
 
   // позиция: последний отсчёт MPRIS + время с тех пор, пока играет
@@ -122,7 +123,9 @@ QtObject {
         if (root.stale()) return
         var data = null
         try { data = JSON.parse(text) } catch (e) {}
-        if (data && (data.syncedLyrics || data.plainLyrics)) { root.handle(data, root.pendingKey, true); return }
+        if (data && data.syncedLyrics) { root.handle(data, root.pendingKey, true); return }
+        // нашёлся только простой текст: вдруг в поиске есть со временем
+        root.plainOnly = data && data.plainLyrics ? data : null
         root.searchProc.command = ["/usr/bin/curl", "-s", "-m", "10", "-G", "https://lrclib.net/api/search",
           "--data-urlencode", "q=" + root.artist + " " + root.title]
         root.searchProc.running = true
@@ -142,8 +145,9 @@ QtObject {
           var diff = root.length > 0 ? Math.abs((list[i].duration || 0) - root.length) : 0
           if (diff < bestDiff) { best = list[i]; bestDiff = diff }
         }
-        if (!best && list.length) best = list[0]
-        root.handle(best, root.pendingKey, online)
+        if (best && bestDiff > 12 && root.plainOnly) best = null   // другая запись: строки разойдутся с песней
+        if (!best) best = root.plainOnly || (list.length ? list[0] : null)
+        root.handle(best, root.pendingKey, online || root.plainOnly !== null)
       }
     }
   }

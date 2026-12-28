@@ -42,7 +42,7 @@ PanelWindow {
     readonly property string font: Qt.fontFamilies().indexOf("CodeNewRoman Nerd Font Propo") !== -1 ? "CodeNewRoman Nerd Font Propo"
         : Qt.fontFamilies().indexOf("JetBrainsMono Nerd Font") !== -1 ? "JetBrainsMono Nerd Font" : "monospace"
 
-    readonly property var base: [["profile", "Profile", ""], ["themes", "Themes", ""], ["windows", "Windows", ""],
+    readonly property var base: [["profile", "Profile", ""], ["themes", "Themes", ""], ["rice", "Rice", "\u{F0431}"], ["windows", "Windows", ""],
         ["effects", "Effects", ""], ["animations", "Animations", ""], ["input", "Input & cursor", ""],
         ["system", "General", ""], ["home", "Home", ""], ["deck", "Deck", ""], ["bar", "Bar", ""],
         ["look", "Look", ""], ["idle", "Idle", ""], ["shell", "Shell", ""]]

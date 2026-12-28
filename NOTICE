@@ -70,3 +70,8 @@ Third-party attributions for kamradsmeshnyavy.widgets:
   https://github.com/Darkkal44/Bruteon)
   Copyright (c) Darkkal44
   Licensed under the GNU General Public License v3.0.
+
+- Nodes rice (`Nd*.qml`, `nodes/*`, `shaders/nd*`, `sheet/SheetNd.qml`): own code. The look and the behaviour follow a video on
+  r/unixporn by u/Sturdy_Individual (noesiph), https://www.reddit.com/r/unixporn/comments/1yu19jk/ — the configs are not
+  published and nothing was copied. `nodes/chime.wav` is our own. Services and tools it uses at run time: exchange rates from
+  fawazahmed0/currency-api (CC0-1.0), lyrics from lrclib.net, romaji by pykakasi (GPL-3.0, installed separately).

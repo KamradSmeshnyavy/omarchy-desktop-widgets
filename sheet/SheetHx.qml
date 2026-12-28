@@ -40,12 +40,12 @@ SkinWindow {
   function say(t) { note = t; noteOff.restart() }
   Timer { id: noteOff; interval: 5000; onTriggered: w.note = "" }
 
-  readonly property var names: ({ main: "HEX Configuration", rice: "Rice and profile", hex: "HEX options", palette: "Palette editor", colors: "Theme and accent",
+  readonly property var names: ({ main: "HEX Configuration", rice: "Rice and profile", hex: isHex ? "HEX options" : "Options of the rice", palette: "Palette editor", colors: "Theme and accent",
     fonts: "Fonts", profiles: "Profiles", screen: "Screen", windows: "Windows", effects: "Effects", animations: "Animations", input: "Input and cursor",
     system: "System", home: "Home screen", deck: "Deck", bar: "Bar", look: "Wallpaper look", idle: "Idle", shell: "Parts of the shell", search: "Search" })
-  readonly property var pages: SheetCore.tabs.filter(t => ["core", "colors", "fonts", "profiles"].indexOf(t) === -1)
+  readonly property var pages: SheetCore.tabs.filter(t => ["core", "rice", "colors", "fonts", "profiles"].indexOf(t) === -1)
   readonly property bool isHex: !!StoreShared.caps.hex
-  readonly property var sub: ["rice"].concat(isHex ? ["hex"] : [], ["palette", "colors", "fonts"], pages, ["profiles"])
+  readonly property var sub: ["rice"].concat(SheetCore.tabs.indexOf("rice") !== -1 ? ["hex"] : [], ["palette", "colors", "fonts"], pages, ["profiles"])
 
   function enter(id) { trail = trail.concat([{ menu: menu, at: at }]); menu = id; at = 0; btn = 0; Qt.callLater(settleRow); Qt.callLater(toCurrent) }
   // темы, шрифты и профили открываются на том, что стоит сейчас
@@ -135,8 +135,8 @@ SkinWindow {
       { k: "pick", t: "Profile", opts: SheetCore.variantOptions, cur: SheetCore.variantNow, go: v => { SheetCore.chooseVariant(v); say("applying the profile") } },
       { k: "pick", t: "Bar", opts: SheetCore.barOptions, cur: SheetCore.barNow, go: v => { StoreShared.act("bar", [v]); say("bar changed") } },
       { k: "menu", t: names.colors, id: "colors", val: SheetCore.theme }]
-    if (id === "hex") return sections(pageSections("look").filter(s => s.label === "HEX"))
-    if (id === "look") return sections(pageSections("look").filter(s => s.label !== "HEX"))
+    if (id === "hex") return sections(pageSections("rice"))
+    if (id === "look") return sections(pageSections("look"))
     if (id === "palette") return paletteRows()
     if (id === "colors") {
       var out = [{ k: "sep", t: "Theme" }].concat(SheetCore.riceThemes.map(t => ({ k: "radio", t: themeLabel(t.id), on: SheetCore.themeUsed(t.id), sw: t.c, what: "theme " + t.id,
@@ -198,7 +198,7 @@ SkinWindow {
     var c = r.def
     if (!c) { say("nothing to reset here"); return }
     if (c.type === "bezier" || c.type === "animpreset") Motion.pick(StoreShared, "theme", Motion.CURVE)
-    else if (c.key.indexOf("animation.") === 0 || c.key.indexOf("config.") === 0 || c.key.indexOf("hex.") === 0) StoreShared.reset(c.key)
+    else if (c.key.indexOf("animation.") === 0 || c.key.indexOf("config.") === 0 || c.key.indexOf("hex.") === 0 || c.key.indexOf("w.") === 0 || c.key.indexOf("cz.") === 0) StoreShared.reset(c.key)
     else {
       var d = c.type === "choice" ? (c.options.find(o => o.dflt) || {}).v ?? c.dflt : c.dflt
       if (d === undefined) { say("this option has no default"); return }

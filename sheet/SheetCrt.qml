@@ -31,7 +31,7 @@ PanelWindow {
     HyprlandFocusGrab { active: !Ui.touring && !shut.running; windows: [sheet]; onCleared: sheet.close() }
     CrtPal { id: cp }
 
-    readonly property var base: [["core", "Style, bar, font"], ["colors", "Tube or wallpaper"], ["screen", "Filter and glass"],
+    readonly property var base: [["core", "Style, bar, font"], ["colors", "Tube or wallpaper"], ["rice", "Options of the rice"], ["screen", "Filter and glass"],
         ["windows", "Gaps and borders"], ["effects", "Blur and shadow"], ["animations", "Motion and curves"],
         ["input", "Mouse and keys"], ["system", "Display and clock"], ["profiles", "Save your setup"],
         ["home", "Home and widgets"], ["deck", "The deck"], ["bar", "Bar tray"], ["look", "Wallpaper look"],
