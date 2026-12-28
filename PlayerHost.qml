@@ -24,7 +24,8 @@ PanelWindow {
   })
   readonly property string style: {
     var v = String(host.value("playerStyle") || "auto")
-    if (files[v]) return v
+    if (files[v] || v === "nodes") return v          // nodes — страница центра (NdPlay.qml), здесь окна нет
+    if (host.rice === "nodes") return v === "auto" ? "nodes" : "surface"
     return files[host.rice] ? host.rice : "surface"
   }
 
@@ -49,7 +50,7 @@ PanelWindow {
   implicitHeight: cardH + 10 + (host.playerLyrics ? lyr.fullH + 10 : 0) + strip.implicitHeight
   WlrLayershell.namespace: "omarchy-player"
   WlrLayershell.layer: WlrLayer.Top
-  visible: host.playerOpen || linger.running
+  visible: style !== "nodes" && (host.playerOpen || linger.running)
   mask: Region { item: host.playerOpen ? whole : null }
   Item { id: whole; anchors.fill: parent }
 
@@ -66,7 +67,7 @@ PanelWindow {
     id: view
     anchors.right: parent.right
     width: win.cardW; height: win.cardH
-    source: win.files[win.style]
+    source: win.files[win.style] || ""
     onLoaded: if (win.host.playerOpen && !item.shown) item.toggleVisible()
   }
   LyricsStrip {

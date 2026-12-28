@@ -3,6 +3,7 @@
 
   notes.py where ПАПКА   имя папки для подписи в окне
   notes.py save ПАПКА    stdin — {title, text, today}; печатает, куда записано
+  notes.py list ПАПКА    JSON [{name, path, day, head}], новые сверху: сама папка и ежедневные заметки, без вложенных
 
 Папка по умолчанию — ~/Notes. Новая заметка — всегда новый файл: занятое имя получает номер. «Сегодня» дописывает в конец
 заметки дня (ГГГГ-ММ-ДД.md); если папка лежит в хранилище Obsidian — в ту, что задана в его ежедневных заметках.
@@ -76,11 +77,39 @@ def save(box):
     raise OSError("слишком много заметок с этим именем")
 
 
+def listing(box):
+    """День заметки — из имени (ГГГГ-ММ-ДД), иначе когда её меняли."""
+    seen = {}
+    for d in {box, daily(box)}:
+        try:
+            for f in os.scandir(d):
+                if f.name.endswith(".md") and not f.name.startswith(".") and f.is_file():
+                    seen[f.path] = f.stat().st_mtime
+        except OSError:
+            pass
+    out = []
+    for n, (path, at) in enumerate(sorted(seen.items(), key=lambda x: -x[1])[:400]):
+        stem = os.path.basename(path)[:-3]
+        day = re.match(r"\d{4}-\d\d-\d\d", stem)
+        head = ""
+        if n < 8:
+            try:
+                with open(path, errors="replace") as f:
+                    lines = [x.strip(" #>*-\t") for x in f.read(2000).splitlines()]
+                head = next((x for x in lines if x and x != stem and x != "---"), "")[:120]
+            except OSError:
+                pass
+        out.append({"name": stem, "path": path, "day": day.group() if day else time.strftime("%Y-%m-%d", time.localtime(at)), "head": head})
+    return out
+
+
 if __name__ == "__main__":
     what, arg = (sys.argv[1:] + ["", ""])[:2]
     try:
         if what == "where":
             print(os.path.basename(base(arg)))
+        elif what == "list":
+            print(json.dumps(listing(base(arg)), ensure_ascii=False))
         elif what == "save":
             print(short(save(base(arg))))
         else:

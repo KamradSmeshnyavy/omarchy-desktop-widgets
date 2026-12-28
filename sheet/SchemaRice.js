@@ -82,6 +82,7 @@ var SECTIONS = [
         {"type": "toggle", "key": "w.ndHoleWeb", "label": "Pictures from the web", "cap": "rice:nodes", "hint": "pictures dropped from a browser are downloaded", "dflt": true},
         {"type": "slider", "key": "w.ndVolStep", "label": "Window volume step", "cap": "rice:nodes", "hint": "step of the window volume, SUPER+SHIFT+scroll", "min": 1, "max": 10, "step": 1, "unit": " %", "dflt": 3},
         {"type": "text", "key": "w.ndNotes", "label": "Notes folder", "cap": "rice:nodes", "hint": "folder for the notes, an Obsidian vault will do", "dflt": "~/Notes"},
+        {"type": "text", "key": "w.ndZones", "label": "World clock cities", "cap": "rice:nodes", "hint": "cities of the world clock on the dashboard, names from the time zone list, up to four", "dflt": "New_York London Dubai Tokyo"},
         {"type": "toggle", "key": "w.ndEdgeVol", "label": "Volume at the left edge", "cap": "rice:nodes", "hint": "scroll at the left edge of the screen to change the volume", "dflt": true},
         {"type": "slider", "key": "w.ndSwipeVol", "label": "Volume swipe", "cap": "rice:nodes", "hint": "volume with SUPER and four fingers up or down — speed (0 — off)", "min": 0, "max": 3, "step": 0.25, "unit": "×", "dflt": 1},
         {"type": "toggle", "key": "w.ndSounds", "label": "Interface sounds", "cap": "rice:nodes", "hint": "ticks when moving through the centre and the settings — needs sounds on and the Nodes sound pack", "dflt": true}
@@ -102,6 +103,7 @@ var SECTIONS = [
         {"type": "toggle", "key": "w.ndSong", "label": "Song in the corner", "cap": "rice:nodes", "hint": "the song playing now in the bottom left corner of the desktop", "dflt": true},
         {"type": "choice", "key": "w.ndLyricsSide", "label": "Lyrics at", "cap": "rice:nodes", "hint": "edge of the screen for the lyrics (SUPER+Y)", "options": [{"v": "bottom", "l": "Bottom", "dflt": true}, {"v": "top", "l": "Top"}]},
         {"type": "toggle", "key": "w.ndRomaji", "label": "Romaji", "cap": "rice:nodes", "hint": "romaji under Japanese lyrics", "dflt": true},
+        {"type": "toggle", "key": "w.ndPlayLyrics", "label": "Player: lyrics", "cap": "rice:nodes", "hint": "the player shows the lyrics below", "dflt": true},
         {"type": "toggle", "key": "w.ndStoryBeat", "label": "Story: beat flashes", "cap": "rice:nodes", "hint": "Spotify Story flashes to the beat", "dflt": true},
         {"type": "toggle", "key": "w.ndStoryLyrics", "label": "Story: lyrics", "cap": "rice:nodes", "hint": "lyrics in Spotify Story in place of the diamond", "dflt": false},
         {"type": "slider", "key": "w.ndStoryLen", "label": "Story: clip length", "cap": "rice:nodes", "hint": "length of the clip Spotify Story records", "min": 5, "max": 60, "step": 5, "unit": " s", "dflt": 15},

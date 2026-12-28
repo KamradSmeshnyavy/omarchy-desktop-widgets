@@ -99,6 +99,8 @@ Item {
     ndStoryBeat: true,          // … вспышки в такт
     ndStoryLyrics: false,       // … текст песни вместо ромба
     ndStoryLen: 15,             // … длина отрывка для записи, с
+    ndPlayLyrics: true,         // Nodes: плеер (NdPlay.qml) — с текстом песни внизу
+    ndZones: "New_York London Dubai Tokyo",   // Nodes: дашборд (NdDash.qml) — города мирового времени, до четырёх
     ndLone: true,               // Nodes: одно окно на столе — в раме, с отступами от краёв экрана
     playerStyle: "auto",        // вид панели плеера (Super+Alt+M): auto — по райсу
     playerLyrics: true,         // текст песни в плеере (lrclib.net: уходят исполнитель, название, длина); false — не искать
@@ -239,8 +241,8 @@ Item {
     "hex":       { settingsSkin: "hex", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "hex", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "tree" },
     // Guardian: Super+M — экран персонажа Destiny 2 (menus/MenuGd.qml), обзор столов — комплекты (OverviewGd.qml)
     "guardian":  { settingsSkin: "space", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "guardian", powerStyle: "edge", clipboardPanel: "stock", overviewStyle: "loadouts" },
-    // Nodes: бара нет, стол — NdDesk.qml и NdFrame.qml; свои панели появятся на следующих этапах
-    "nodes":     { settingsSkin: "nodes", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "drawer", powerStyle: "edge", clipboardPanel: "nodes", overviewStyle: "nodes" }
+    // Nodes: бара нет, стол — NdDesk.qml и NdFrame.qml; обзор, дашборд, плеер, выключение и Super+M — страницы центра NdCross.qml
+    "nodes":     { settingsSkin: "nodes", homeLayout: "minimal", homeCards: "style", deckLayout: "panel", deckCards: "style", settingsPanel: "nodes", powerStyle: "nodes", clipboardPanel: "nodes", overviewStyle: "nodes" }
   })
   function partFor(key) {
     var t = partDefaults[rice] || partDefaults["default"]
@@ -441,7 +443,7 @@ Item {
   property var levels: []
   // cava нужна визуализатору, дашборду и плитке cava домашнего экрана (пока он виден).
   readonly property bool homeCava: homeAny && String(value("homeLayout")) === "glyph" && /(^|[\s,])cava([\s,]|$)/.test(String(value("homeWidgets")))
-  readonly property bool cavaWanted: (flag("visualizer") || dashboardOpen || playerOpen || playerFull || homeCava || (flag("media") && ["yami", "bruteon"].indexOf(String(value("mediaStyle"))) !== -1))
+  readonly property bool cavaWanted: (flag("visualizer") || (dashboardOpen && value("dashStyle") !== "nodes") || (playerOpen && playerHost.style !== "nodes") || playerFull || homeCava || (flag("media") && ["yami", "bruteon"].indexOf(String(value("mediaStyle"))) !== -1))
     && (playing || flag("visualizerIdle"))
   readonly property string cavaConfig: [
     "[general]", "bars = " + bars, "framerate = 30", "sleep_timer = 2",
@@ -544,14 +546,25 @@ Item {
     if (root.brute("open", "nowplaying")) { root.playerOpen = false; return }
     root.playerFull = true
   }
-  onPowerOpenChanged: if (powerOpen) { dashboardOpen = false; settingsOpen = false; overviewOpen = false; dashStyle.refresh() }
+  onPowerOpenChanged: { ndPage("power", powerOpen); if (powerOpen) { dashboardOpen = false; settingsOpen = false; overviewOpen = false; dashStyle.refresh() } }
+  onPlayerOpenChanged: ndPage("play", playerOpen)
+  // Nodes: обзор столов, дашборд, плеер и меню выключения — страницы центра (NdCross.qml). Флаг открыл — открываем страницу (раньше, чем гасить
+  // соседние флаги: иначе закрытие соседа закрыло бы и центр);
+  // центр закрылся сам — ndSync снимает флаг, и сюда приходит уже закрытый
+  function ndStyle(page) { return page === "over" ? value("overviewStyle") : page === "dash" ? value("dashStyle") : page === "power" ? value("powerStyle") : playerHost.style }
+  function ndPage(page, on) { if (ndCross.item && ndStyle(page) === "nodes" && on !== (ndCross.item.upPage === page)) ndCross.item.command(page) }
+  function ndSync(page) {
+    if (ndStyle("over") === "nodes") overviewOpen = page === "over"
+    if (ndStyle("dash") === "nodes") dashboardOpen = page === "dash"
+    if (ndStyle("play") === "nodes") playerOpen = page === "play"
+    if (ndStyle("power") === "nodes") powerOpen = page === "power"
+  }
   // Обзор рабочих столов (Overview.qml).
   property bool overviewOpen: false
   onOverviewOpenChanged: {
+    ndPage("over", overviewOpen)
     if (overviewOpen) { dashboardOpen = false; settingsOpen = false; powerOpen = false }
     if (value("overviewStyle") === "voyage") voyageToggle(overviewOpen)
-    // Nodes: обзор — страница центра; закрытие самого центра снимает флаг, и сюда приходит уже закрытый
-    if (value("overviewStyle") === "nodes" && ndCross.item && overviewOpen !== (ndCross.item.open && ndCross.item.page === "over")) ndCross.item.command("over")
   }
   onSettingsOpenChanged: {
     // AngelOS: Super+M — его sidebar.exe (хост angelOS); «Пуск» — на Super+Space (omarchy-angelos space)
@@ -560,6 +573,8 @@ Item {
       if (angelosHost.item) angelosHost.item.toggleSidebar()
       return
     }
+    // Nodes: Super+M — центр со всеми панелями
+    if (settingsOpen && value("settingsPanel") === "nodes") { settingsOpen = false; if (ndCross.item) ndCross.item.command("all"); return }
     if (settingsOpen) { dashboardOpen = false; powerOpen = false; overviewOpen = false }
     settingsFlag.setText(settingsOpen ? "1\n" : "0\n")
   }
@@ -595,7 +610,7 @@ Item {
     function hub(what: string): void { if (ndHub.item) ndHub.item.command(what) }
     function lyrics(what: string): void { if (ndLyrics.item) ndLyrics.item.command(what) }
     function story(what: string): void { if (ndStory.item) ndStory.item.command(what) }
-    // центр Nodes (NdCross.qml): toggle | open | close | all | mixer | inbox | music | system; страницы — apps | clip | over | timer | note
+    // центр Nodes (NdCross.qml): toggle | open | close | all | mixer | inbox | music | system; страницы — apps | clip | over | timer | note | dash | play | power
     // окно пароля sudo Nodes (NdPass.qml): зовёт scripts/bin/omarchy-askpass; не «ok» — спросит в терминале
     function sudo(job: string): string { return ndPass.item ? ndPass.item.ask(job) : "off" }
     function cross(what: string): void { if (ndCross.item) ndCross.item.command(what) }
@@ -641,7 +656,7 @@ Item {
     function detach(name: string): void { root.detach(name) }
     function dock(name: string): void { root.dock(name) }
   }
-  onDashboardOpenChanged: if (dashboardOpen) { settingsOpen = false; powerOpen = false; overviewOpen = false; dashStyle.refresh(); weatherFetcher.refreshIfStale() }
+  onDashboardOpenChanged: { ndPage("dash", dashboardOpen); if (dashboardOpen) { settingsOpen = false; powerOpen = false; overviewOpen = false; dashStyle.refresh(); weatherFetcher.refreshIfStale() } }
 
   // Экран под курсором / с фокусом — дашборд открывается там.
   readonly property var focusedScreen: {
@@ -707,7 +722,8 @@ Item {
             sunrise: f.daily.sunrise ? f.daily.sunrise[0] : "", sunset: f.daily.sunset ? f.daily.sunset[0] : "",
             days: (f.daily.time || []).map(function(t, i) {
               return { date: t, code: f.daily.weather_code ? f.daily.weather_code[i] : 3,
-                       max: f.daily.temperature_2m_max[i], min: f.daily.temperature_2m_min[i] }
+                       max: f.daily.temperature_2m_max[i], min: f.daily.temperature_2m_min[i],
+                       rain: f.daily.precipitation_probability_max ? f.daily.precipitation_probability_max[i] : null }
             })
           }
         })

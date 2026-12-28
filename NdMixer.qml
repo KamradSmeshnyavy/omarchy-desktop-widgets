@@ -5,13 +5,14 @@ import "sheet" as S
 
 // Центр Nodes, влево: микшер — экран, звук программ, микрофон, громкость. Столбик из 22 делений и движок.
 // Стрелки вверх / вниз и колесо — на 5 %, мышью — тянуть, Enter — без звука. Программ больше трёх — столбцы листаются.
+// Tab — к кнопкам под столбцами и обратно, к тому же столбцу; у кнопок «вверх» — тоже обратно.
 Item {
   id: root
   required property var cross
   readonly property var pal: cross.pal
   readonly property var st: cross.st
   // звенья обработки звука (filter-chain) имени программы не имеют: их громкость трогать незачем
-  readonly property var streams: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio && (!n.ready || (n.properties || {})["application.name"]))
+  readonly property var streams: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio && n.ready && (n.properties || {})["application.name"])
   PwObjectTracker { objects: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio) }
   property int lead: 0
   readonly property int fit: 3
@@ -39,13 +40,23 @@ Item {
   function nudge(id, d) { var r = rows.find(z => z.id === id); if (r) apply(r, Math.round((r.v + d * 0.05) * 100) / 100) }
   function mute(r) { if (r.node && r.node.audio) r.node.audio.muted = !r.node.audio.muted }
   function key(id, dir) {
-    if (id.indexOf("mixer:chip") === 0) return false
+    if (id.indexOf("mixer:chip") === 0) {
+      if (dir === "up") cross.focusId = lastRow
+      return dir === "up" || dir === "down"
+    }
     if (dir === "up" || dir === "down") { nudge(id, dir === "up" ? 1 : -1); return true }
     var m = /^mixer:app(\d+)$/.exec(id), n = m ? Number(m[1]) : -1
     if (dir === "right" && n >= 0 && n === lead + fit - 1 && n < streams.length - 1) { lead++; cross.focusId = "mixer:app" + (n + 1); return true }
     if (dir === "left" && n > 0 && n === lead) { lead--; cross.focusId = "mixer:app" + (n - 1); return true }
     return false
   }
+
+  // Tab: столбцы ↔ кнопки, каждый раз туда, откуда ушли
+  property string lastRow: first
+  property string lastChip: "mixer:chip-more"
+  readonly property string spot: cross.focusId
+  onSpotChanged: if (spot.indexOf("mixer:chip") === 0) lastChip = spot; else if (spot.indexOf("mixer:") === 0) lastRow = spot
+  function tab() { cross.focusId = spot.indexOf("mixer:chip") === 0 ? (rows.some(r => r.id === lastRow) ? lastRow : first) : lastChip }
 
   // ── кнопки снизу: выход, вход, подробнее ──
   // по кругу, но только из подключённых: неподключённые наушники PipeWire запомнит, а звук оставит где был. Других нет — говорим об этом
@@ -67,10 +78,7 @@ Item {
   readonly property var cells: {
     var out = rows.map((r, i) => ({ id: r.id, x: start + i * 64 - 5, y: 50, w: 57, h: 250, pad: 0, act: (px, py) => { if (px !== undefined && py > 52 && py < 300) return; root.mute(r) }, alt: () => root.mute(r),
       wheel: d => root.nudge(r.id, d), pull: py => { var n = root.rows.find(z => z.id === r.id); if (n) root.apply(n, Math.round((1 - (py - 58) / 240) * 100) / 100) } }))
-    for (var i = 0; i < chipRow.children.length; i++) {
-      var c = chipRow.children[i]
-      if (c.chip) out.push({ id: c.chip.id, x: (chipRow.x + c.x) / cross.u(1), y: 368, w: c.width / cross.u(1), h: 27, pad: 3, act: c.chip.act })
-    }
+    chips.forEach((c, i) => out.push({ id: c.id, x: 18 + i * 130, y: 368, w: 124, h: 27, pad: 3, act: c.act }))
     return out
   }
 
@@ -103,19 +111,17 @@ Item {
     }
   }
   NdT { visible: root.cross.within("mixer"); cross: root.cross; edge: 402; cy: 353; size: 10.5; color: root.pal.faint; text: root.pal.tr("Tab — buttons", "Tab — кнопки") }
-  Row {
-    id: chipRow
-    x: parent.width - width - root.cross.u(18); y: root.cross.u(368); spacing: root.cross.u(6)
-    Repeater {
-      model: root.chips
-      Rectangle {
-        required property var modelData
-        readonly property var chip: modelData
-        width: Math.ceil(label.width + root.cross.u(14)); height: root.cross.u(27)
-        color: "transparent"; border { width: 1; color: root.pal.line }
-        Text { id: label; anchors.centerIn: parent; width: Math.min(implicitWidth, root.cross.u(118)); elide: Text.ElideRight; text: parent.chip.t.toUpperCase(); textFormat: Text.PlainText; color: root.cross.focusId === parent.chip.id ? root.pal.ink : root.pal.sub
-          font { family: /[А-Яа-яЁё]/.test(text) ? root.pal.font : root.pal.tech; pixelSize: root.cross.fs(11.5); letterSpacing: root.cross.u(1) } }
-      }
+  // ширина одна у всех: надпись меняется («Других нет»), а рамка и соседи — на месте
+  Repeater {
+    model: 3
+    Rectangle {
+      id: chip
+      required property int index
+      readonly property var d: root.chips[index]
+      x: root.cross.u(18 + index * 130); y: root.cross.u(368); width: root.cross.u(124); height: root.cross.u(27)
+      color: "transparent"; border { width: 1; color: root.pal.line }
+      Text { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - root.cross.u(10)); elide: Text.ElideRight; text: chip.d.t.toUpperCase(); textFormat: Text.PlainText; color: root.cross.focusId === chip.d.id ? root.pal.ink : root.pal.sub
+        font { family: /[А-Яа-яЁё]/.test(text) ? root.pal.font : root.pal.tech; pixelSize: root.cross.fs(11.5); letterSpacing: root.cross.u(0.6) } }
     }
   }
 }

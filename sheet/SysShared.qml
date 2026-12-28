@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
+import "sys-ru.js" as Ru
 
 // Системные страницы панели настроек: звук, сеть, Bluetooth, экран, питание — то, что есть в настройках Caelestia, но строками:
 // каждое действие — строка, до которой доходят стрелками, поэтому мышь не нужна нигде. Облик рисует строки сам (SheetNd).
@@ -38,7 +39,15 @@ Singleton {
   Timer { id: unsure; interval: 3000; onTriggered: root.sure = "" }
   function twice(id, t, label, f) { return { k: "act", id: id, t: t, label: sure === id ? "SURE?" : label, sub: true, go: () => { if (sure === id) { sure = ""; f() } else { sure = id; unsure.restart() } } } }
   function toggleOpen(id) { opened = opened === id ? "" : id }
-  function rows(id) { return id === "sound" ? sound : id === "network" ? network : id === "bluetooth" ? bluetooth : id === "display" ? display : id === "power" ? power : [] }
+  // подписи — на языке Customizer: ниже они английские, перевод подставляется в готовые строки (sheet/sys-ru.js)
+  property bool ru: Qt.locale().name.indexOf("ru") === 0
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/omarchy/customizer.json"; watchChanges: true; printErrors: false
+    onFileChanged: reload()
+    onLoaded: { try { var l = String(JSON.parse(text()).lang || ""); root.ru = (l || Qt.locale().name).indexOf("ru") === 0 } catch (e) {} }
+  }
+  function rows(id) { var l = raw(id); return ru ? l.map(Ru.line) : l }
+  function raw(id) { return id === "sound" ? sound : id === "network" ? network : id === "bluetooth" ? bluetooth : id === "display" ? display : id === "power" ? power : [] }
 
   // ── звук ──────────────────────────────────────────────────────────────
   readonly property var sink: Pipewire.defaultAudioSink

@@ -2,9 +2,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import "sheet" as S
 
 // Центр Nodes, вниз: переключатели системы. Включённая плитка белая. Enter — переключить, правая кнопка или Shift+Enter
-// у больших плиток (метка в углу) — их страница в настройках.
+// у больших плиток (метка в углу): у Wi-Fi и Bluetooth — меню сбоку (ещё пробел), у остальных — страница настроек.
 Item {
   id: root
   required property var cross
@@ -42,8 +43,8 @@ Item {
     "balanced": pal.tr("Balanced", "Баланс"), "performance": pal.tr("Performance", "Мощность") })[st.profile || firmware] || st.profile || firmware || "—"
 
   readonly property var big: [
-    { t: "Wi-Fi", s: !st.wifi ? pal.tr("Off", "Выключен") : st.ssid || pal.tr("Not connected", "Нет сети"), on: st.wifi, act: () => st.toggleWifi(), alt: () => cross.more("network") },
-    { t: "Bluetooth", s: !st.bt ? pal.tr("Off", "Выключен") : device || pal.tr("On", "Включён"), on: st.bt, act: () => { st.toggleBt(); later.restart() }, alt: () => cross.more("bluetooth") },
+    { t: "Wi-Fi", s: !st.wifi ? pal.tr("Off", "Выключен") : st.ssid || pal.tr("Not connected", "Нет сети"), on: st.wifi, menu: "network", act: () => st.toggleWifi(), alt: () => openMenu("network") },
+    { t: "Bluetooth", s: !st.bt ? pal.tr("Off", "Выключен") : device || pal.tr("On", "Включён"), on: st.bt, act: () => { st.toggleBt(); later.restart() }, menu: "bluetooth", alt: () => openMenu("bluetooth") },
     { t: pal.tr("Energy", "Питание"), s: energy + (st.profile === "" && firmware !== "" ? "  ·  TLP" : ""), on: (st.profile || firmware) === "performance", act: () => st.profile === "" ? cross.more("power") : st.cycleProfile(), alt: () => cross.more("power") },
     { t: pal.tr("Mic", "Микрофон"), s: st.micMuted ? pal.tr("Muted", "Выключен") : pal.tr("Live", "Включён"), on: !!st.source && !st.micMuted, act: () => st.toggleMic(), alt: () => cross.more("sound") }
   ]
@@ -55,15 +56,50 @@ Item {
     { t: pal.tr("Full charge", "До 100 %"), on: limit === "once" || limit === "off", act: () => { var full = limit === "once" || limit === "off"; limit = full ? "on" : "once"; run(["omarchy-battery-limit", full ? "on" : "once"]) } },
     { t: "DNS", s: dns === "DHCP" ? pal.tr("router", "роутер") : dns, on: dns !== "" && dns !== "DHCP", act: () => run(["omarchy-dns", dns === "DHCP" ? lastDns : "DHCP"]) },
     { t: pal.tr("Keys", "Клавиши"), on: cross.host.flag("ndKeys"), act: () => cross.host.saveKeys({ ndKeys: !cross.host.flag("ndKeys") }) },
-    { t: pal.tr("Power", "Выход"), on: false, act: () => { cross.close(); cross.host.powerOpen = true } }
+    { t: pal.tr("Power", "Выход"), on: false, act: () => cross.turn("power") }
   ]
-  function key(id, dir) { return false }
-  readonly property var cells: big.map((b, i) => ({ id: "system:" + i, x: 18 + (i % 2) * 196, y: 55 + (i >> 1) * 94, w: 186, h: 83, pad: 6, act: b.act, alt: b.alt }))
+  // от правого края, как у трея, — в меню
+  function key(id, dir) { if (dir === "right" && id === "system:1") { openMenu("bluetooth"); return true } return false }
+
+  // ── меню Wi-Fi и Bluetooth: строки — те же, что на страницах настроек (sheet/SysShared.qml) ──
+  readonly property var sys: S.SysShared
+  readonly property alias fly: flyer
+  property string menu: ""
+  function openMenu(name) { sys.page = name; menu = name }
+  function closeMenu() { if (menu === "") return; menu = ""; sys.page = "" }
+  Component.onDestruction: closeMenu()
+  Connections { target: root.sys; enabled: root.menu !== ""; function onSeek(id) { Qt.callLater(() => flyer.seek(id)) } }
+  function line(r) {
+    if (r.k === "head") return { id: "head:" + r.t, head: true, t: r.t }
+    if (r.k === "info") return { id: r.id, still: true, t: r.t, val: r.val, sub: r.sub }
+    if (r.k === "toggle") return { id: r.id, t: r.t, val: r.on ? pal.tr("on", "включено") : pal.tr("off", "выключено"), on: r.on, go: () => { r.go(!r.on); if (r.id === "wifi" || r.id === "bt") { st.stateRead.running = true; later.restart() } } }
+    if (r.k === "link") return { id: r.id, t: r.t, val: r.val, on: r.on, more: !!r.open, go: r.go, open: r.open, shut: r.more ? r.open : null }
+    if (r.k === "secret") return { id: r.id, secret: true, t: r.t, go: r.go, cancel: r.cancel }
+    return { id: r.id, t: r.t, val: r.label, sub: r.sub, go: () => { r.go(); if (r.leave) cross.close() } }
+  }
+  readonly property var lines: {
+    if (menu === "") return []
+    var all = sys.rows(menu), i = all.findIndex(r => r.id === "dns")
+    if (i > 0) all = all.slice(0, i - 1)      // DNS — на плитке, остальное — в настройках
+    var name = menu
+    return all.filter(r => r.id !== "seen" && r.id !== "pair").map(line).concat([{ id: "sep", sep: true }, { id: "all", t: pal.tr("All settings", "Все настройки"), more: true, go: () => cross.more(name), open: () => cross.more(name) }])
+  }
+  NdFly {
+    id: flyer
+    cross: root.cross; part: "system"; wide: 372; open: root.menu !== ""; rows: root.lines
+    title: root.menu === "network" ? "Wi-Fi" : root.menu === "bluetooth" ? "Bluetooth" : ""
+    mark: 96; home: root.menu === "bluetooth" ? "system:1" : "system:0"; onShut: root.closeMenu()
+  }
+
+  readonly property var cells: big.map((b, i) => ({ id: "system:" + i, x: 18 + (i % 2) * 196, y: 55 + (i >> 1) * 94, w: 186, h: 83, pad: 6, menu: !!b.menu, alt: b.alt,
+    act: (px, py) => { if (px > 148 && py < 26) b.alt(); else b.act() } }))
     .concat(small.map((b, i) => ({ id: "system:" + (i + 4), x: 18 + (i % 4) * 98, y: 249 + (i >> 2) * 73, w: 88, h: 62, pad: 5, act: b.act })))
 
   NdBox { anchors.fill: parent; pal: root.pal; arm: root.cross.u(17); thick: 2 }
   NdDots { x: root.cross.u(17); y: root.cross.u(17); text: root.pal.tr("SYSTEM", "СИСТЕМА"); pitch: root.pal.snap(2.85 * root.cross.k); dot: Math.max(1.5, root.pal.snap(2.1 * root.cross.k)); advance: root.pal.snap(17 * root.cross.k)
     on: root.cross.within("system") ? root.pal.accent : root.pal.ink }
+  NdT { cross: root.cross; edge: 402; cy: 27; size: 10.5; color: root.pal.faint; readonly property var f: root.cross.within("system") ? root.cross.focused : null
+    text: !f || f.part !== "system" ? "" : f.menu ? root.pal.tr("Space — menu", "Пробел — меню") : f.alt ? root.pal.tr("Shift+Enter — settings", "Shift+Enter — настройки") : "" }
   Repeater {
     model: 12
     Rectangle {

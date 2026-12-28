@@ -47,7 +47,7 @@ PanelWindow {
   property string armed: ""   // id пункта, ждущего подтверждения
   Timer { id: disarm; interval: 3000; onTriggered: power.armed = "" }
 
-  readonly property bool wanted: host.powerOpen && ["glyph", "cassini", "cozytile", "dial"].indexOf(String(host.value("powerStyle"))) === -1
+  readonly property bool wanted: host.powerOpen && ["glyph", "cassini", "cozytile", "dial", "nodes"].indexOf(String(host.value("powerStyle"))) === -1
   property real progress: drop.active ? drop.d : wanted ? 1 : 0
   Behavior on progress { enabled: !drop.active; NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
   // «капля» (style.appear drip): панель вытекает из кнопки питания пружиной, содержимое — после формы

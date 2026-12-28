@@ -13,7 +13,8 @@ import Quickshell.Wayland
 // Открывают события Hyprland «nd cross toggle|open|close|all|<сторона>» (клавиши — keys.lua темы) и IPC `widgets cross`;
 // жест — «nd pull start | <dx> <dy> | end»: за пальцами идёт сначала сам центр, затем панель, в чью сторону повели.
 // Начать печатать — часы сменяет лаунчер (NdApps); так же вместо них открываются буфер обмена (NdClip) и обзор столов
-// (NdOver), таймер (NdTime) и заметка (NdNote): «nd cross apps|clip|over|timer|note». Страница сама разбирает клавиши (key), а рамка, мышь и размытие — здесь.
+// (NdOver), таймер (NdTime), заметка (NdNote), дашборд (NdDash), плеер (NdPlay) и меню выключения (NdPower): «nd cross
+// apps|clip|over|timer|note|dash|play|power». Страница сама разбирает клавиши (key), а рамка, мышь и размытие — здесь.
 // Размеры — пиксели видео 1920×1080 от его середины; панели — NdMusic, NdMixer, NdInbox, NdSystem (у каждой cells —
 // места, куда встаёт фокус: x y w h pad, act, alt, wheel, side, pull; mouse — только для мыши).
 Scope {
@@ -54,19 +55,20 @@ Scope {
   }
   NdSnd { id: snd; wanted: root.host.flag("ndSounds") }
   onSpotChanged: if (open && !byMouse) snd.play("tick")
-  function close() { if (open) { snd.play("close"); open = false; if (parts.music) parts.music.closeMenu() } }
+  function close() { if (open) { snd.play("close"); open = false; shutMenus() } }
+  function shutMenus() { for (var n in parts) if (parts[n] && parts[n].closeMenu) parts[n].closeMenu() }
 
   // ── страницы вместо часов: лаунчер, буфер обмена, обзор столов ──
   property string page: "clock"
   property string from: ""            // «clock» — страницу открыли с часов: Esc вернёт к ним
   property var paper: null            // открытая страница
   readonly property bool face_: page === "clock"
-  readonly property var papers: ({ apps: true, clip: true, over: true, timer: true, note: true })
+  readonly property var papers: ({ apps: true, clip: true, over: true, timer: true, note: true, dash: true, play: true, power: true })
   function turn(name, text) {
     var was = open
     show()
     from = was && page !== name ? (page === "clock" ? "clock" : from) : was ? from : ""
-    all = false; side = ""; if (parts.music) parts.music.closeMenu()
+    all = false; side = ""; shutMenus()
     page = name
     if (paper) paper.begin(text || "")
     else seed = text || ""
@@ -77,9 +79,10 @@ Scope {
   function more(page) { close(); host.openPage(page) }   // страница панели настроек (sheet/SysShared.qml)
   function keysBack() { keys.forceActiveFocus() }   // страница с полями ввода вернула клавиатуру
   function toClock() { page = "clock"; from = ""; if (!byMouse) focusId = "clock" }
-  // флаг обзора (Super+`, жест, IPC toggleOverview) всегда говорит правду, как бы страницу ни открыли
-  readonly property bool overviewUp: open && page === "over"
-  onOverviewUpChanged: if (host.value("overviewStyle") === "nodes" && host.overviewOpen !== overviewUp) host.overviewOpen = overviewUp
+  // флаги хозяина (overviewOpen, dashboardOpen, playerOpen, powerOpen — клавиши, жесты, IPC) всегда говорят правду, как бы
+  // страницу ни открыли; обратную сторону ведёт Widgets.qml (ndPage)
+  readonly property string upPage: open ? page : ""
+  onUpPageChanged: host.ndSync(upPage)
   function command(what) {
     if (!on) return
     if (what === "timer" && host.ndTimer && host.ndTimer.ringing) { host.ndTimer.stop(); return }
@@ -159,7 +162,9 @@ Scope {
   // ── фокус ──
   property var parts: ({ music: null, mixer: null, inbox: null, system: null })
   function part(name, item) { var p = Object.assign({}, parts); p[name] = item; parts = p }
-  function owner(id) { return id.indexOf("menu:") === 0 ? "music" : id.split(":")[0] }
+  function owner(id) { return id.indexOf("menu:") === 0 ? (fly ? fly.part : "music") : id.split(":")[0] }
+  // открытое меню сбоку (NdFly) и панель, из-под которой оно выехало
+  readonly property var fly: { for (var n in parts) { var p = parts[n]; if (p && p.fly && p.fly.open && wants(n)) return p.fly } return null }
   function within(name) { return owner(focusId) === name }
   // всё, на что можно встать: место уже в координатах центра
   readonly property var stops: {
@@ -170,8 +175,7 @@ Scope {
       if (!p || !wants(name)) return
       p.cells.forEach(c => out.push(Object.assign({}, c, { part: name, x: c.x + s.x, y: c.y + s.y })))
     })
-    var m = parts.music
-    if (m && m.menuOpen && wants("music")) m.menuCells.forEach(c => out.push(Object.assign({}, c, { part: "menu", x: c.x + sides.music.x + 446, y: c.y + sides.music.y + m.menuY })))
+    if (fly) fly.cells.forEach(c => out.push(Object.assign({}, c, { part: "menu", x: c.x + sides[fly.part].x, y: c.y + sides[fly.part].y })))
     return out
   }
   // место исчезло (уведомления пришли, программа замолчала) — встаём на первое в той же панели
@@ -183,9 +187,9 @@ Scope {
   }
   readonly property string spot: focusId === "page" && paper ? paper.focusId : focusId
   readonly property var focused: stops.find(s => s.id === spot) || null
-  readonly property bool menuOpen: parts.music !== null && parts.music.menuOpen && wants("music")
+  readonly property bool menuOpen: fly !== null
   function go(name) { side = name; var p = parts[name]; focusId = p ? p.first : name + ":0" }
-  function home() { if (parts.music) parts.music.closeMenu(); side = ""; focusId = "clock" }
+  function home() { shutMenus(); side = ""; focusId = "clock" }
   function tapClock(px, py) {
     if (px !== undefined) {   // щелчок у края часов — та сторона
       var to = px < 50 ? "mixer" : px > 392 ? "inbox" : py < 20 ? "music" : py > 130 ? "system" : ""
@@ -209,8 +213,8 @@ Scope {
     var f = focused
     if (!f) { focusId = "clock"; return }
     if (f.id === "clock") { var to = ways[dir]; if (all) focusId = parts[to] ? parts[to].first : "clock"; else go(to); return }
-    var p = parts[f.part === "menu" ? "music" : f.part]
-    if (f.part === "menu") { p.menuKey(f.id, dir); return }
+    if (f.part === "menu") { fly.key(dir); return }
+    var p = parts[f.part]
     if (f.side && (dir === "left" || dir === "right")) { f.side(dir === "right" ? 1 : -1); return }
     if (p.key(f.id, dir)) return
     var next = near(f, stops.filter(s => s.part === f.part), dir)
@@ -220,17 +224,20 @@ Scope {
   }
   function tab(step) {
     byMouse = false
-    var l = stops.filter(s => !s.mouse && (!menuOpen || s.part === "menu")), i = l.findIndex(s => s.id === focusId)
+    if (menuOpen) { fly.key(step > 0 ? "down" : "up"); return }
+    var p = parts[side]
+    if (p && p.tab && within(side)) { p.tab(); return }
+    var l = stops.filter(s => !s.mouse), i = l.findIndex(s => s.id === focusId)
     if (l.length) focusId = l[(i + step + l.length) % l.length].id
   }
   function press(alt) { var f = focused; if (!f) return; var a = alt ? f.alt : f.act; if (a) { snd.play("toggle"); a() } }
   function goBack() {
     if (!face_) { if (from === "clock") toClock(); else close(); return }
-    if (menuOpen) { parts.music.back(); return }
+    if (menuOpen) { fly.back(); return }
     if (side !== "" && !all) { home(); return }
     close()
   }
-  function roomTop(partH) { return screen ? Math.max(0, (screen.height / 2) / k - 323 - 14) : 0 }   // сколько места над панелью музыки
+  function roomTop(name) { return screen ? Math.max(0, (screen.height / 2) / k + sides[name].y - 14) : 0 }   // сколько места над панелью
 
   // ── пинг: раз в 3 с, пока центр открыт ──
   // Через VPN с туннелем (sing-box, v2ray) на ping отвечает сам туннель за 0–1 мс: тогда меряется ответ сервера по HTTP
@@ -396,6 +403,9 @@ Scope {
       Paper { name: "clip"; sourceComponent: Component { NdClip { cross: root; live: root.open && root.page === "clip" } } }
       Paper { name: "timer"; sourceComponent: Component { NdTime { cross: root; live: root.open && root.page === "timer" } } }
       Paper { name: "note"; sourceComponent: Component { NdNote { cross: root; live: root.open && root.page === "note" } } }
+      Paper { name: "dash"; sourceComponent: Component { NdDash { cross: root; live: root.open && root.page === "dash" } } }
+      Paper { name: "play"; sourceComponent: Component { NdPlay { cross: root; live: root.open && root.page === "play" } } }
+      Paper { name: "power"; sourceComponent: Component { NdPower { cross: root; live: root.open && root.page === "power" } } }
       Paper { name: "over"; sourceComponent: Component { NdOver { cross: root; live: root.open && root.page === "over" } } }
       Timer { interval: 320; running: root.open && !pApps.wake; onTriggered: pApps.wake = true }
 
@@ -518,8 +528,7 @@ Scope {
         }
         function over(p) {   // внутри открытой панели или меню
           if (!root.face_) return root.paper ? root.paper.over(p) : true
-          var m = root.parts.music
-          if (root.menuOpen && p.x >= 236 && p.x <= 535 && p.y >= -323 + m.menuY && p.y <= -323 + m.menuY + m.menuH) return true
+          if (root.menuOpen && root.fly.over(p.x - root.sides[root.fly.part].x, p.y - root.sides[root.fly.part].y)) return true
           return Object.keys(root.sides).some(n => { var s = root.sides[n]; return root.wants(n) && p.x >= s.x && p.x <= s.x + s.w && p.y >= s.y && p.y <= s.y + s.h })
         }
         onPositionChanged: e => {
@@ -544,7 +553,7 @@ Scope {
           var p = at(e.x, e.y), h = hit(p)
           win.mx = e.x; win.my = e.y; win.known = true
           root.byMouse = true; root.touched = true
-          if (!h) { if (root.menuOpen && !over(p)) root.parts.music.back(); else if (!over(p)) root.close(); return }
+          if (!h) { if (root.menuOpen && !over(p)) root.fly.back(); else if (!over(p)) root.close(); return }
           root.focusId = h.id
           if (h.hover) h.hover()
           if (e.button === Qt.LeftButton && h.drag) { carried = h; moving = false; px = e.x; py = e.y }
@@ -587,7 +596,7 @@ Scope {
         if (arrows[e.key] !== undefined) root.move(arrows[e.key])
         else if (e.key === Qt.Key_Tab) root.tab(1)
         else if (e.key === Qt.Key_Backtab) root.tab(-1)
-        else if (e.key === Qt.Key_Space && root.focused && root.focused.icon !== undefined) root.press(true)   // значок трея: пробел — его меню, Enter — его окно
+        else if (e.key === Qt.Key_Space && root.focused && root.focused.menu) root.press(true)   // значок трея, Wi-Fi, Bluetooth: пробел — меню, Enter — главное действие
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) root.press((e.modifiers & Qt.ShiftModifier) !== 0)
         else if (e.key === Qt.Key_Menu) root.press(true)
         else if (e.key === Qt.Key_Escape) root.goBack()

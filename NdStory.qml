@@ -27,7 +27,7 @@ Scope {
   function put(k, v) { var o = {}; o[k] = v; host.saveKeys(o) }
   readonly property int clip: Math.max(5, Math.min(60, Number(host.value("ndStoryLen")) || 15))
 
-  NdSound { id: sound; wanted: root.up && root.playing; bars: 20; caps: true }
+  NdSound { id: snd; wanted: root.up && root.playing; bars: 20; caps: true }
   Lyrics { id: lyr; host: root.host; wanted: root.up && root.flag("ndStoryLyrics") }
   NdRomaji { id: rom; wanted: root.up && root.flag("ndStoryLyrics") && root.flag("ndRomaji"); lines: lyr.lines }
 
@@ -156,7 +156,7 @@ Scope {
           id: page
           width: win.u(576); height: win.u(1024); anchors.centerIn: parent
           readonly property bool live: root.flag("ndStoryBeat")      // в такт; выключено — обложка целиком в цвете и ровный ромб
-          readonly property real beat: live ? sound.beat : 0
+          readonly property real beat: live ? snd.beat : 0
           property real calm: live ? 0 : 1
           Behavior on calm { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
           NdTone { id: tint; art: root.song ? String(root.player.trackArtUrl || "") : ""; base: ndPal.accent; light: ndPal.light }
@@ -167,41 +167,7 @@ Scope {
             opacity: root.playing ? 0.25 + 0.75 * Math.max(page.beat, Math.floor(win.t / 0.6) % 2) : 0.4 }
 
           // ── мозаика ──
-          Image { id: cover; visible: false; source: tint.art; sourceSize { width: 320; height: 320 } fillMode: Image.PreserveAspectCrop; asynchronous: true; width: 80; height: 64 }
-          ShaderEffectSource { id: small; visible: false; sourceItem: cover; width: 80; height: 64; textureSize: Qt.size(80, 64); smooth: false }
-          ShaderEffect {
-            id: mosaic
-            visible: cover.status === Image.Ready
-            x: win.u(54); y: win.u(98); width: win.u(480); height: win.u(384)
-            readonly property var source: small
-            readonly property real fill: 16 / 24
-            readonly property real come: win.come
-            readonly property real beat: page.beat
-            readonly property real dim: ndPal.light ? 0.3 : 0.34
-            readonly property color back: ndPal.win
-            readonly property color cap: ndPal.mix(ndPal.win, ndPal.ink, 0.86)
-            function lv(i, peaks) { var L = peaks ? sound.peaks : sound.levels, calm = page.calm, f = j => { var v = Math.pow(Math.min(1, (L[j] || 0) * 1.15), 0.8); return peaks ? (calm > 0 ? 0 : v) : Math.max(v * (1 - calm), calm) }; return Qt.vector4d(f(i), f(i + 1), f(i + 2), f(i + 3)) }
-            readonly property vector4d l0: lv(0)
-            readonly property vector4d l1: lv(4)
-            readonly property vector4d l2: lv(8)
-            readonly property vector4d l3: lv(12)
-            readonly property vector4d l4: lv(16)
-            readonly property vector4d p0: lv(0, true)
-            readonly property vector4d p1: lv(4, true)
-            readonly property vector4d p2: lv(8, true)
-            readonly property vector4d p3: lv(12, true)
-            readonly property vector4d p4: lv(16, true)
-            fragmentShader: Qt.resolvedUrl("shaders/ndmosaic.frag.qsb")
-          }
-          Grid {   // обложки нет — пустая сетка
-            visible: !mosaic.visible; x: win.u(54); y: win.u(98); columns: 20; spacing: win.u(8); opacity: win.come
-            Repeater { model: 320; Rectangle { required property int index; width: win.u(16); height: width; color: 16 - Math.floor(index / 20) <= Math.round((sound.levels[index % 20] || 0) * 16) ? tint.tone : ndPal.line } }
-          }
-          component Arm: Rectangle { color: tint.tone; opacity: (0.3 + 0.7 * page.beat) * win.come }
-          Arm { x: win.u(478); y: win.u(89); width: win.u(60); height: Math.max(1, win.u(1.6)) }
-          Arm { x: win.u(538) - width; y: win.u(89); width: Math.max(1, win.u(1.6)); height: win.u(57) }
-          Arm { x: win.u(41); y: win.u(490) - height; width: win.u(60); height: Math.max(1, win.u(1.6)) }
-          Arm { x: win.u(41); y: win.u(433); width: Math.max(1, win.u(1.6)); height: win.u(57) }
+          NdMosaic { x: win.u(54); y: win.u(98); win: win; sound: snd; art: tint.art; tone: tint.tone; beat: page.beat; calm: page.calm; come: win.come }
 
           // ── название, полоса ──
           TextMetrics { id: wide; font { family: ndPal.font; pixelSize: 36; letterSpacing: 6 } text: title.say }
@@ -247,8 +213,8 @@ Scope {
             readonly property real full: 0.66
             readonly property real t: win.t
             // уровни дёрганые: пятно догоняет их плавно
-            property real low: page.live ? Math.min(1, ((sound.levels[0] || 0) + (sound.levels[1] || 0) + (sound.levels[2] || 0)) / 3 + 0.25 * page.beat) : 0.42 + 0.06 * Math.sin(win.t * 1.3)
-            property real mid: page.live ? ((sound.levels[6] || 0) + (sound.levels[8] || 0) + (sound.levels[10] || 0)) / 3 : 0.3
+            property real low: page.live ? Math.min(1, ((snd.levels[0] || 0) + (snd.levels[1] || 0) + (snd.levels[2] || 0)) / 3 + 0.25 * page.beat) : 0.42 + 0.06 * Math.sin(win.t * 1.3)
+            property real mid: page.live ? ((snd.levels[6] || 0) + (snd.levels[8] || 0) + (snd.levels[10] || 0)) / 3 : 0.3
             Behavior on low { NumberAnimation { duration: 90 } }
             Behavior on mid { NumberAnimation { duration: 140 } }
             readonly property real come: Math.max(0.001, win.grow)
