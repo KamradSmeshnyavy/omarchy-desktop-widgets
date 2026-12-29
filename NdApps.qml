@@ -5,7 +5,8 @@ import Quickshell.Io
 
 // Лаунчер Nodes: открывается набором текста в центре (Super+Space и печатать) или событием «nd cross apps» (Super+R у автора).
 // Сверху — чем пользуются чаще (~/.local/state/omarchy/nodes-apps.json), дальше по алфавиту; первый Enter — запустить.
-// «=» считает (qalc), «;» — буфер обмена, «@» — обзор столов, «: ! > ?» — те же режимы в меню Omarchy.
+// «=» считает (qalc), «;» — буфер обмена, «@» — обзор столов, «/ ! > ?» — меню Omarchy и его режимы (NdCross.toMenu),
+// «:» — эмодзи у курсора, а у других райсов — тоже режим меню.
 Item {
   id: root
   required property var cross
@@ -27,7 +28,8 @@ Item {
   // свежесть: за две недели вес запуска падает вдвое
   function worth(id) { var h = used[id]; return h ? h.n * Math.pow(0.5, (Date.now() / 1000 - h.t) / 1209600) : 0 }
 
-  readonly property var own: [
+  // окна самого райса Nodes: у остальных их нет
+  readonly property var own: !cross.ndRice ? [] : [
     { id: "nd-story", run: "story open", icon: "multimedia-audio-player", name: "Spotify Story", about: pal.tr("Portrait music visualizer to record for a story", "Вертикальная картинка под музыку — записать в историю"), more: "music video record запись музыка видео" },
     { id: "nd-hub", run: "hub open", icon: "preferences-system-network", name: pal.tr("Node mode", "Режим узлов"), about: pal.tr("Clock, music, rate and water on links", "Часы, музыка, курс и вода на линиях"), more: "hub hydro show-off курс вода usd" },
     { id: "nd-lyrics", run: "lyrics open", icon: "audio-x-generic", name: pal.tr("Lyrics", "Текст песни"), about: pal.tr("Line by line, with romaji", "Строка за строкой, с ромадзи"), more: "lyrics karaoke песня слова" }]
@@ -89,17 +91,19 @@ Item {
   function hand() {
     var c = query.charAt(0), rest = query.slice(1)
     if (c === ";") cross.turn("clip", rest)
-    else if (c === "@") cross.turn("over", rest)
-    else if (c === ":") { cross.close(); Quickshell.execDetached(["hyprctl", "eval", "if NodesBridge then NodesBridge.at('emoji') end"]) }
-    else if (c === "/") { cross.close(); Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.menu", JSON.stringify(rest ? { menu: "root", filter: rest } : { menu: "root" })]) }
-    else if (c === "!" || c === ">" || c === "?") { var q = query; cross.close(); Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.menu", JSON.stringify({ menu: "root", filter: q })]) }
+    else if (c === "@") cross.overview(rest)
+    else if (c === ":" && cross.ndRice) { cross.close(); Quickshell.execDetached(["hyprctl", "eval", "if NodesBridge then NodesBridge.at('emoji') end"]) }
+    else if (c === "/") cross.toMenu(rest, 1)
+    else if (c === "!" || c === ">" || c === "?" || c === ":") cross.toMenu(query, 0)
   }
 
   // запись — когда центр уже погас: иначе список перестроится на глазах
   property string launched: ""
   Timer { id: later; interval: 300; onTriggered: root.note(root.launched) }
 
-  function begin(text) { tree.query = text || ""; tree.sel = 0; tree.lead = 0 }
+  // сначала пусто: тот же знак, что в прошлый раз («>»), иначе не изменил бы строку, и меню не открылось бы
+  function begin(text) { tree.query = ""; tree.query = text || ""; tree.sel = 0; tree.lead = 0 }
+  readonly property bool rising: tree.rising
   function enter() {
     if (sum) { if (answer !== "") { Quickshell.execDetached(["wl-copy", "--", answer]); cross.close() } return }
     var a = found[tree.sel]
@@ -125,6 +129,6 @@ Item {
     x: root.cross.u(root.ox); y: root.cross.u(root.oy)
     cross: root.cross; live: root.live; rows: root.rows
     hint: root.pal.tr("Search apps", "Найти программу")
-    tally: root.sum ? "qalc" : root.pal.count(root.rows.length, ["app", "apps"], ["программа", "программы", "программ"])
+    tally: root.cross.handing ? "" : root.sum ? "qalc" : root.pal.count(root.rows.length, ["app", "apps"], ["программа", "программы", "программ"])
   }
 }

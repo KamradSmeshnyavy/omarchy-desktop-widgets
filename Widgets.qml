@@ -932,7 +932,7 @@ Item {
   LazyLoader { id: ndTime; active: root.rice === "nodes"; NdTimer { host: root } }
   LazyLoader { active: root.rice === "nodes" && root.flag("ndKeys"); NdKeys { host: root } }
   LazyLoader { active: root.rice === "nodes" && root.flag("ndHole"); NdHole { host: root } }
-  LazyLoader { id: ndCross; active: root.rice === "nodes"; NdCross { host: root } }   // центр: Super+Space
+  LazyLoader { id: ndCross; active: true; NdCross { host: root } }   // центр: Super+Space, у всех райсов
   LazyLoader { active: root.rice === "nodes" && root.flag("ndTicks"); NdTicks { host: root } }   // отметки столов у края
   LazyLoader { active: playerHost.style === "guardian"; GdInspect { host: root; card: playerHost } }
   // плеер райса по Super+Alt+M (playerStyle)

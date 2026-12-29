@@ -12,6 +12,7 @@ import Quickshell.Wayland
 // с клавиатуры стоят ровно. Стол под ними размыт и притушен.
 // Открывают события Hyprland «nd cross toggle|open|close|all|<сторона>» (клавиши — keys.lua темы) и IPC `widgets cross`;
 // жест — «nd pull start | <dx> <dy> | end»: за пальцами идёт сначала сам центр, затем панель, в чью сторону повели.
+// Работает с любым райсом: цвета — из темы (NdPal), своё у Nodes — эмодзи у курсора, «Игра», таймер, окна режима узлов.
 // Начать печатать — часы сменяет лаунчер (NdApps); так же вместо них открываются буфер обмена (NdClip) и обзор столов
 // (NdOver), таймер (NdTime), заметка (NdNote), дашборд (NdDash), плеер (NdPlay) и меню выключения (NdPower): «nd cross
 // apps|clip|over|timer|note|dash|play|power». Страница сама разбирает клавиши (key), а рамка, мышь и размытие — здесь.
@@ -20,7 +21,7 @@ import Quickshell.Wayland
 Scope {
   id: root
   required property var host
-  readonly property bool on: host.rice === "nodes"
+  readonly property bool ndRice: host.rice === "nodes"     // свой райс: рядом мост и остальные окна Nodes
   readonly property var pal: ndPal
   NdPal { id: ndPal }
 
@@ -47,7 +48,6 @@ Scope {
 
   // ── открыть и закрыть ──
   function show() {
-    if (!on) return
     if (!open && !pulling) screen = host.focusedScreen
     if (!open) { byMouse = false; focusId = "clock"; all = false; side = ""; page = "clock"; from = "" }
     if (!open) snd.play("menu")
@@ -55,8 +55,44 @@ Scope {
   }
   NdSnd { id: snd; wanted: root.host.flag("ndSounds") }
   onSpotChanged: if (open && !byMouse) snd.play("tick")
-  function close() { if (open) { snd.play("close"); open = false; shutMenus() } }
+  function close() { handing = false; if (open) { snd.play("close"); open = false; shutMenus() } }
   function shutMenus() { for (var n in parts) if (parts[n] && parts[n].closeMenu) parts[n].closeMenu() }
+
+  // ── передача в меню Omarchy («>», «?», «!», «/» в лаунчере) ──
+  // Меню — другое окно. Центр остаётся на экране, пока оно не появится, и гаснет только тогда: у Nodes поле меню стоит на
+  // месте поля лаунчера (NdView: from = "centre"), поэтому центр пропадает сразу, а строки выезжают уже из меню.
+  property bool handing: false
+  property bool cut: false          // погаснуть без анимации
+  property string sent: ""          // что уже отдано меню, skip — сколько знаков строки поиска туда не входит
+  property int skip: 0
+  function toMenu(filter, drop) {
+    if (handing) return
+    var settled = !byMouse
+    handing = true; skip = drop; byMouse = false; focusId = "page"
+    wait.interval = !settled ? 200 : paper && paper.rising ? 45 : 1      // поле доезжает, панели возвращаются из-под курсора
+    wait.restart(); lost.restart()
+  }
+  function typed() { return paper && paper.query !== undefined ? paper.query.slice(skip) : "" }
+  Timer {
+    id: wait
+    onTriggered: if (root.handing) {
+      root.sent = root.typed()
+      var p = { menu: "root", filter: root.sent }
+      if (root.ndRice) { p.from = "centre"; p.wash = veil.a }
+      Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.menu", JSON.stringify(p)])
+    }
+  }
+  Timer { id: lost; interval: 1500; onTriggered: if (root.handing) root.close() }
+  function menuCame() {
+    var more = typed()                // допечатанное, пока меню открывалось
+    if (more.length > sent.length && more.indexOf(sent) === 0) Quickshell.execDetached(["omarchy-shell", "shell", "call", "omarchy.menu", "more", more.slice(sent.length)])
+    handing = false
+    cut = ndRice; open = false; cut = false
+  }
+  // меню выключения: у Nodes — страница центра, у остальных — своё
+  function leave() { if (host.value("powerStyle") === "nodes") turn("power"); else { close(); Quickshell.execDetached(["omarchy-shell", "widgets", "openPower"]) } }
+  // обзор столов: у Nodes — страница центра, у остальных — свой
+  function overview(text) { if (host.value("overviewStyle") === "nodes") turn("over", text); else { close(); Quickshell.execDetached(["omarchy-shell", "widgets", "toggleOverview"]) } }
 
   // ── страницы вместо часов: лаунчер, буфер обмена, обзор столов ──
   property string page: "clock"
@@ -84,7 +120,6 @@ Scope {
   readonly property string upPage: open ? page : ""
   onUpPageChanged: host.ndSync(upPage)
   function command(what) {
-    if (!on) return
     if (what === "timer" && host.ndTimer && host.ndTimer.ringing) { host.ndTimer.stop(); return }
     if (what === "close") close()
     else if (papers[what]) { if (open && page === what) close(); else turn(what, "") }
@@ -94,11 +129,11 @@ Scope {
     else if (what === "all") { if (open && all) close(); else { show(); all = true } }
     else if (sides[what]) { if (open && side === what && !all) close(); else { show(); go(what) } }
   }
-  onOnChanged: if (!on) close()
   Connections {
     target: Hyprland
     function onRawEvent(e) {
       if (e.name === "workspacev2") { if (root.open) root.close(); return }
+      if (e.name === "openlayer") { if (root.handing && e.data === "omarchy-menu") root.menuCame(); return }
       if (e.name !== "custom") return
       if (e.data.indexOf("nd cross") === 0) root.command(e.data.slice(9).trim())
       else if (e.data.indexOf("nd pull ") === 0) root.pull(e.data.split(" ").slice(2))
@@ -106,7 +141,8 @@ Scope {
   }
   // размытие под центром включает мост и сам возвращает прежние настройки
   readonly property bool up: open || pulling || shown > 0.004
-  onUpChanged: Quickshell.execDetached(["hyprctl", "eval", "if NodesBridge then NodesBridge.veil(" + up + ") end"])
+  readonly property string veilFile: decodeURIComponent(String(Qt.resolvedUrl("nodes/veil.lua")).replace("file://", ""))
+  onUpChanged: Quickshell.execDetached(["hyprctl", "eval", "if NodesBridge then NodesBridge.veil(" + up + ") else dofile('" + veilFile + "')(" + up + ") end"])
 
   // cliphist не хранит время: отмечаем его сами, когда меняется база (сам файл не читаем — он бывает в сотни мегабайт)
   FileView {
@@ -127,7 +163,6 @@ Scope {
   property real gy: 0
   property real used: 0
   function pull(f) {
-    if (!on) return
     if (f[0] === "start") {
       if (!open) { page = "clock"; from = ""; screen = host.focusedScreen; byMouse = false; touched = false; focusId = "clock"; all = false; side = "" }
       gx = 0; gy = 0; used = open ? 0 : 110; pullK = open ? 1 : 0; pullSide = ""; pullP = 0
@@ -156,7 +191,7 @@ Scope {
     }
   }
   property real shown: pulling ? pullK : open ? 1 : 0
-  Behavior on shown { enabled: !root.gliding; NumberAnimation { duration: root.open ? 130 : 110; easing.type: Easing.OutQuad } }
+  Behavior on shown { enabled: !root.gliding && !root.cut; NumberAnimation { duration: root.open ? 130 : 110; easing.type: Easing.OutQuad } }
   function wants(name) { return open && face_ && (all || side === name) }
 
   // ── фокус ──
@@ -258,7 +293,7 @@ Scope {
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    visible: root.on && root.up
+    visible: root.up
     WlrLayershell.namespace: "omarchy-nodes-cross"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

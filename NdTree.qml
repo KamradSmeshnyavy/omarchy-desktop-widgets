@@ -35,10 +35,14 @@ Item {
   function rowY(slot) { return from + pitch * slot }
 
   // ── появление ──
-  property real rise: live ? 1 : 0
-  Behavior on rise { enabled: tree.live; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+  // (не Behavior: его enabled и само значение меняются от одного live, и поле порой вставало на место без движения)
+  property real rise: 0
+  NumberAnimation { id: lift; target: tree; property: "rise"; from: 0; to: 1; duration: 160; easing.type: Easing.OutCubic }
+  readonly property bool rising: lift.running
+  function raise() { if (live) lift.restart(); else { lift.stop(); rise = 0; out = 0 } }
   property int out: 0                  // сколько строк уже выпущено
-  onLiveChanged: if (!live) out = 0
+  onLiveChanged: raise()
+  Component.onCompleted: raise()
   Timer { interval: tree.out === 0 ? 110 : 33; repeat: true; running: tree.live && tree.ready && tree.out < tree.most; onTriggered: tree.out++ }
 
   // ── покачивание: волна по строкам, полный ход за 5,2 с ──

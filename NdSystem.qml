@@ -52,11 +52,14 @@ Item {
     { t: pal.tr("DND", "Тишина"), on: st.dnd, act: () => st.toggleDnd() },
     { t: pal.tr("Caffeine", "Не спать"), on: st.caffeine, act: () => st.toggleCaffeine() },
     { t: pal.tr("Night", "Ночь"), on: st.night, act: () => st.toggleNight() },
+    // «Игра» и показ клавиш есть только у Nodes; у остальных райсов на их местах — чтение и Customizer
+    !cross.ndRice ? { t: pal.tr("Reading", "Чтение"), on: st.reading, act: () => st.toggleReading() } :
     { t: pal.tr("Game", "Игра"), on: game, act: () => Quickshell.execDetached(["hyprctl", "eval", "if NodesBridge then NodesBridge.game(" + !game + ") end"]) },
     { t: pal.tr("Full charge", "До 100 %"), on: limit === "once" || limit === "off", act: () => { var full = limit === "once" || limit === "off"; limit = full ? "on" : "once"; run(["omarchy-battery-limit", full ? "on" : "once"]) } },
     { t: "DNS", s: dns === "DHCP" ? pal.tr("router", "роутер") : dns, on: dns !== "" && dns !== "DHCP", act: () => run(["omarchy-dns", dns === "DHCP" ? lastDns : "DHCP"]) },
+    !cross.ndRice ? { t: pal.tr("Look", "Облик"), on: false, act: () => { cross.close(); Quickshell.execDetached(["omarchy-shell", "shell", "toggle", "kamradsmeshnyavy.customizer"]) } } :
     { t: pal.tr("Keys", "Клавиши"), on: cross.host.flag("ndKeys"), act: () => cross.host.saveKeys({ ndKeys: !cross.host.flag("ndKeys") }) },
-    { t: pal.tr("Power", "Выход"), on: false, act: () => cross.turn("power") }
+    { t: pal.tr("Power", "Выход"), on: false, act: () => cross.leave() }
   ]
   // от правого края, как у трея, — в меню
   function key(id, dir) { if (dir === "right" && id === "system:1") { openMenu("bluetooth"); return true } return false }

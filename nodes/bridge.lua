@@ -356,7 +356,7 @@ function N.start(opts)
 		N.binds[#N.binds + 1] = hl.bind(b, drop, { release = true, ignore_mods = true, non_consuming = true, transparent = true })
 	end
 	-- Части оболочки появляются и движутся сами: сдвиг и проявление слоёв от Hyprland им мешают
-	N.rules = { hl.layer_rule({ match = { namespace = "omarchy-nodes-.*" }, no_anim = true, animation = "none" }),
+	N.rules = { hl.layer_rule({ match = { namespace = "^(omarchy-nodes-.*|omarchy-menu)$" }, no_anim = true, animation = "none" }), -- меню проявляет себя само (NdView)
 		hl.layer_rule({ match = { namespace = "^(omarchy-nodes-cross|omarchy-nodes-hub|omarchy-nodes-pass|omarchy-menu)$" }, blur = true, ignore_alpha = 0 }) }
 	-- Окно Spotify Story — 9:16 посреди экрана, без прозрачности: его пишут в видео
 	N.rules[#N.rules + 1] = hl.window_rule({ match = { title = "^Spotify Story$" }, float = true, center = true, size = "468 832", opacity = "1 override 1 override 1 override", no_blur = true, no_dim = true })
