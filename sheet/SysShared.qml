@@ -8,11 +8,11 @@ import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import "sys-ru.js" as Ru
 
-// Системные страницы панели настроек: звук, сеть, Bluetooth, экран, питание — то, что есть в настройках Caelestia, но строками:
+// Системные страницы панели настроек: звук, сеть, Bluetooth, экран, питание, уведомления, программы, клавиши, о системе — то, что есть в настройках Caelestia, но строками:
 // каждое действие — строка, до которой доходят стрелками, поэтому мышь не нужна нигде. Облик рисует строки сам (SheetNd).
 // Ничего не опрашивается, пока страница не открыта: облик пишет её имя в page и очищает при закрытии.
 //
-//   rows(id) → [{ k, id, t, hint, … }]; k: head | info (val) | toggle (on) | num (v, c, press) | pick (opts, cur) | radio (on) |
+//   rows(id) → [{ k, id, t, hint, … }]; k: head | info (val; read — на неё можно встать: длинный список листают стрелками) | toggle (on) | num (v, c, press) | pick (opts, cur) | radio (on) |
 //              act (label) | link (on, val, more — раскрыт ли) | secret (поле пароля)
 //   go — действие, open — раскрыть строку link (стрелка вправо)
 //
@@ -20,11 +20,11 @@ import "sys-ru.js" as Ru
 // причины отказа и ночной свет — по сервисам Caelestia для Omarchy (omacale, GPL-3.0).
 Singleton {
   id: root
-  readonly property var tabs: ["sound", "network", "bluetooth", "display", "power"]
+  readonly property var tabs: ["sound", "network", "bluetooth", "display", "power", "notices", "programs", "keys", "about"]
   property string page: ""
   property string opened: ""          // раскрытая строка
   signal seek(string id)              // поставить выбор на строку
-  onPageChanged: { opened = ""; asking = ""; refresh() }
+  onPageChanged: { opened = ""; asking = ""; needle = ""; refresh(); if (page === "keys") keysRead.running = true; if (page === "programs") appsRead.running = true; if (page === "about" && !pending.running) pending.running = true }
   function run(argv) { Quickshell.execDetached(argv); later.restart() }
   Timer { id: later; interval: 900; onTriggered: root.refresh() }
   Timer { interval: 5000; repeat: true; running: root.page !== ""; onTriggered: root.refresh() }
@@ -33,6 +33,8 @@ Singleton {
     else if (page === "network") { link.running = true; dnsRead.running = true }
     else if (page === "display") { monRead.running = true; textRead.running = true; nightRead.running = true }
     else if (page === "power") powerRead.running = true
+    else if (page === "notices") noticeRead.running = true
+    else if (page === "about") aboutRead.running = true
   }
   // необратимое — со второго нажатия
   property string sure: ""
@@ -47,7 +49,7 @@ Singleton {
     onLoaded: { try { var l = String(JSON.parse(text()).lang || ""); root.ru = (l || Qt.locale().name).indexOf("ru") === 0 } catch (e) {} }
   }
   function rows(id) { var l = raw(id); return ru ? l.map(Ru.line) : l }
-  function raw(id) { return id === "sound" ? sound : id === "network" ? network : id === "bluetooth" ? bluetooth : id === "display" ? display : id === "power" ? power : [] }
+  function raw(id) { return id === "sound" ? sound : id === "network" ? network : id === "bluetooth" ? bluetooth : id === "display" ? display : id === "power" ? power : id === "notices" ? notices : id === "programs" ? programs : id === "keys" ? keys : id === "about" ? about : [] }
 
   // ── звук ──────────────────────────────────────────────────────────────
   readonly property var sink: Pipewire.defaultAudioSink
@@ -70,7 +72,7 @@ Singleton {
     outs = all.filter(n => n.isSink && (has(n) || n === sink)).sort(by)
     ins = all.filter(n => !n.isSink && n.name !== "quickshell" && (has(n) || n === source)).sort(by)
     away = all.filter(n => !has(n) && n !== sink && n !== source)
-    streams = nodes.filter(n => n && n.isStream && n.isSink && n.audio)
+    streams = nodes.filter(n => n && n.isStream && n.isSink && n.audio && n.name !== "omarchy-sound")
   }
   onNodesChanged: settle.restart()
   onSinkChanged: settle.restart()
@@ -112,6 +114,13 @@ Singleton {
     var apps = streams.filter(n => !n.ready || props(n)["application.name"])
     apps.forEach(n => out.push(level("app:" + n.id, appOf(n), n)))
     if (!apps.length) out.push({ k: "info", id: "quiet", t: "Nothing is playing" })
+    var s = sounds
+    out.push({ k: "head", t: "Interface sounds" }, { k: "toggle", id: "ui", t: "Interface sounds", on: s.sounds !== false, go: x => putSound("sounds", x) })
+    if (s.sounds !== false) {
+      out.push({ k: "num", id: "uivol", t: "Their volume", c: percent, v: Math.round((s.soundVolume ?? 0.6) * 100), go: x => putSound("soundVolume", x / 100) })
+      out.push({ k: "pick", id: "pack", t: "Sound pack", opts: [{ v: "theme", l: "theme" }].concat(packs.map(x => ({ v: x, l: x }))), cur: String(s.soundPack || "theme"), go: x => { putSound("soundPack", x); hear.restart() } })
+      out.push({ k: "toggle", id: "uiwin", t: "Windows and workspaces", hint: "a sound when a window opens or closes", on: s.windowSounds === true, go: x => putSound("windowSounds", x) })
+    }
     return out
   }
 
@@ -328,6 +337,89 @@ Singleton {
     var awake = /"enabled"\s*:\s*true/.test(p.awake || "")
     out.push({ k: "toggle", id: "awake", t: "Stay awake", hint: "no screensaver, lock or sleep", on: awake, go: x => { pw = Object.assign({}, p, { awake: x ? "{\"enabled\":true}" : "" }); run(["omarchy-toggle-idle", x ? "stay-awake" : "allow-idle"]) } })
     out.push({ k: "act", id: "idle", t: "When the screen goes off", hint: "screensaver and lock times", label: "IDLE", tab: "idle" })
+    return out
+  }
+
+  // ── звуки интерфейса: ~/.config/omarchy/sounds.json, тот же файл, что у Customizer → Звуки ──
+  property var sounds: ({})
+  property var packs: []
+  FileView {
+    id: soundFile
+    path: Quickshell.env("HOME") + "/.config/omarchy/sounds.json"; watchChanges: true; printErrors: false
+    onFileChanged: reload()
+    onLoaded: { try { root.sounds = JSON.parse(text()) } catch (e) {} }
+  }
+  function putSound(k, v) { var o = Object.assign({}, sounds); o[k] = v; sounds = o; soundFile.setText(JSON.stringify(o, null, 2) + "\n") }
+  Process {
+    running: root.page === "sound"
+    command: ["sh", "-c", "cd \"$HOME/.config/omarchy/plugins/kamradsmeshnyavy.customizer/sounds\" 2>/dev/null && ls -d */"]
+    stdout: StdioCollector { onStreamFinished: root.packs = text.split("\n").map(x => x.replace("/", "")).filter(x => x !== "") }
+  }
+  Timer { id: hear; interval: 250; onTriggered: Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/omarchy-sound", "notify"]) }   // выбранный пакет — сразу слышно
+
+  // ── уведомления ───────────────────────────────────────────────────────
+  property bool silent: false
+  property int kept: 0
+  Process {
+    id: noticeRead
+    command: ["sh", "-c", "omarchy-shell notifications dndState; ls \"$HOME/.local/state/omarchy/notifications/history\" 2>/dev/null | grep -c json"]
+    stdout: StdioCollector { onStreamFinished: { var l = text.trim().split("\n"); root.kept = Number(l.pop()) || 0; if (l.length) root.silent = l[0] === "on" } }
+  }
+  readonly property var notices: {
+    if (page !== "notices") return []
+    return [{ k: "head", t: "Notifications" },
+      { k: "toggle", id: "dnd", t: "Do not disturb", hint: "nothing pops up, but the inbox keeps it", on: silent, go: x => { silent = x; run(["sh", "-c", "omarchy-shell notifications setDnd \"$1\"; omarchy-shell -q omarchy.indicators refresh", "dnd", x ? "on" : "off"]) } },
+      { k: "act", id: "try", t: "Show a test one", label: "SHOW", go: () => run(["omarchy-notification-send", ru ? "Проверка" : "Test", ru ? "Так выглядят уведомления" : "This is how notifications look"]) },
+      { k: "act", id: "sweep", t: "Take all off the screen", hint: "they stay in the inbox", label: "HIDE", go: () => run(["omarchy-shell", "notifications", "dismissAll"]) },
+      { k: "head", t: "Inbox" }, { k: "info", id: "kept", t: "Kept", val: String(kept) }]
+      .concat(kept ? [Object.assign(twice("wipe", "Clear the inbox", "CLEAR", () => { kept = 0; run(["omarchy-shell", "notifications", "clear"]) }), { sub: false, hint: "for good, they cannot be brought back" })] : [])
+      .concat([{ k: "head", t: "Sounds" }, { k: "act", id: "tosound", t: "Interface sounds", hint: "volume and sound pack", label: "OPEN", tab: "sound" }])
+  }
+
+  // ── программы, клавиши, о системе: данные — sheet/system.py ───────────
+  readonly property string helper: String(Qt.resolvedUrl("system.py")).replace("file://", "")
+  component Ask: Process {
+    id: ask
+    required property string what
+    signal got(var data)
+    command: [root.helper, what]
+    stdout: StdioCollector { onStreamFinished: { try { ask.got(JSON.parse(text)) } catch (e) {} } }
+  }
+  property var chosen: []
+  Ask { id: appsRead; what: "programs"; onGot: data => root.chosen = data }
+  Process { id: appsSet; onExited: appsRead.running = true }
+  readonly property var programs: {
+    if (page !== "programs") return []
+    if (!chosen.length) return [{ k: "info", id: "wait", t: "Reading…" }]
+    return [{ k: "head", t: "Opens by default" }].concat(chosen.map(p => ({ k: "pick", id: "prog:" + p.id, t: p.t, opts: p.opts, cur: p.cur,
+      go: v => { if (appsSet.running || v === p.cur) return; chosen = chosen.map(x => x.id === p.id ? Object.assign({}, x, { cur: v }) : x); appsSet.command = [helper, "set", p.id, v]; appsSet.running = true } })),
+      [{ k: "head", t: "More" }, { k: "act", id: "install", t: "Install another program", hint: "the Omarchy menu", label: "OPEN", leave: true, go: () => Quickshell.execDetached(["omarchy-menu", "summon", "install"]) }])
+  }
+
+  property string needle: ""            // страница «Клавиши»: что ищут
+  property var binds: []
+  Ask { id: keysRead; what: "keys"; onGot: data => root.binds = data }
+  readonly property var keys: {
+    if (page !== "keys") return []
+    if (!binds.length) return [{ k: "info", id: "wait", t: "Reading…" }]
+    // «super shift t» и «theme menu» — одинаково: каждое слово должно найтись в сочетании или в названии
+    var words = needle.toLowerCase().split(/[\s+]+/).filter(x => x !== ""), groups = {}, out = []
+    binds.forEach((b, i) => { var s = (b.c + " " + b.t).toLowerCase(); if (words.every(x => s.indexOf(x) !== -1)) (groups[b.g] = groups[b.g] || []).push({ k: "info", read: true, id: "key:" + i, t: b.t, val: b.c.replace(/\+(?=.)/g, " + ") }) })
+    Object.keys(groups).sort((a, b) => (a === "—" ? 1 : 0) - (b === "—" ? 1 : 0) || (b.indexOf("Super") === 0 ? 1 : 0) - (a.indexOf("Super") === 0 ? 1 : 0) || a.split("+").length - b.split("+").length || a.localeCompare(b))
+      .forEach(g => out = out.concat([{ k: "head", t: g === "—" ? "Without modifiers" : g.replace(/\+/g, " + ") }], groups[g]))
+    return out.length ? out : [{ k: "info", id: "none", t: "Nothing found" }]
+  }
+
+  property var facts: []
+  property int updates: -2              // -2 — ещё проверяем, -1 — не вышло
+  Ask { id: aboutRead; what: "about"; onGot: data => root.facts = data }
+  Ask { id: pending; what: "updates"; onGot: data => root.updates = data; onStarted: root.updates = -2 }
+  readonly property var about: {
+    if (page !== "about") return []
+    var out = [{ k: "head", t: "Updates" }, { k: "info", id: "new", t: "Packages to update", val: updates === -2 ? "checking…" : updates === -1 ? "could not check" : updates === 0 ? "none" : String(updates) },
+      { k: "act", id: "again", t: "Check again", label: "CHECK", go: () => { if (!pending.running) pending.running = true } },
+      { k: "act", id: "update", t: "Update the system", hint: "in a terminal window, it asks before it starts", label: "UPDATE", leave: true, go: () => Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "omarchy-update"]) }], sec = ""
+    facts.forEach((f, i) => { if (f[0] !== sec) { sec = f[0]; out.push({ k: "head", t: sec }) } out.push({ k: "info", read: true, id: "fact:" + f[1], t: f[1], val: f[2] }) })
     return out
   }
 }

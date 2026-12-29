@@ -37,7 +37,7 @@ Scope {
   function stop() { ringing = false; enough.stop(); clear() }
   Timer { id: enough; interval: Math.max(3, root.set("ndRingFor", 60)) * 1000; onTriggered: root.stop() }
   Timer { id: rounds; interval: 2400; repeat: true; running: root.ringing; onTriggered: root.chime() }
-  function chime() { if (host.flag("ndChime")) Quickshell.execDetached(["pw-play", "--volume", String(Math.max(0, Math.min(100, set("ndChimeVol", 70))) / 100), String(Qt.resolvedUrl("nodes/chime.wav")).replace("file://", "")]) }
+  function chime() { if (host.flag("ndChime")) Quickshell.execDetached(["pw-play", "--latency", "0", "--media-role", "Notification", "-P", "{ node.name=omarchy-sound state.restore-props=false }", "--volume", String(Math.max(0, Math.min(100, set("ndChimeVol", 70))) / 100), String(Qt.resolvedUrl("nodes/chime.wav")).replace("file://", "")]) }
   function clock(s) { var z = n => String(n).padStart(2, "0"), h = Math.floor(s / 3600); return (h > 0 ? h + ":" : "") + z(Math.floor(s / 60) % 60) + ":" + z(s % 60) }
 
   // ── линия внизу ──

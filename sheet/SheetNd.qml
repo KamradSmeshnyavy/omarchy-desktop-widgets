@@ -7,7 +7,7 @@ import "sheet-ru.js" as Ru
 // слева разделы (выбранный — светлая плашка с оранжевой чертой) и подсказка по клавишам, справа строки настроек, выбранная —
 // в плашке с оранжевыми уголками. Оранжевый квадратик слева — значение не по умолчанию. Всё применяется сразу.
 // Клавиши: ↑ ↓ / j k — строки, ← → / h l — значение (с Shift — крупный шаг), Enter / Space — переключить, открыть список,
-// → на сети или устройстве раскрывает действия, ← убирает; R — по умолчанию, Tab / [ ] / 1–9 — раздел, / — шрифты, PgUp / PgDn / Home / End, Esc — закрыть.
+// → на сети или устройстве раскрывает действия, ← убирает; R — по умолчанию, Tab / [ ] / 1–9 — раздел, / — поиск (в «Клавишах» — по ним, иначе — по шрифтам), PgUp / PgDn / Home / End, Esc — закрыть.
 SkinWindow {
   id: w
   region: frame
@@ -106,7 +106,7 @@ SkinWindow {
     }))
     return out
   }
-  readonly property var rows: { var l = rowsOf(tab); if (!l.length) l = [{ k: "info", t: "Nothing to set here" }]; return SysShared.ru && !sys ? l.map(Ru.line) : l }
+  readonly property var rows: { var l = rowsOf(tab); if (!l.length) l = [{ k: "info", t: tr("Nothing to set here") }]; return SysShared.ru && !sys ? l.map(Ru.line) : l }
   readonly property var cur: rows[at] || rows[0]
   // список живой (сети, программы): выбор держится за строку, а не за номер
   property string curId: ""
@@ -124,7 +124,7 @@ SkinWindow {
     else if (naming) stopNaming()
   }
   function stopNaming() { naming = false; name.text = ""; keyItem.forceActiveFocus() }
-  onTabChanged: { naming = false; name.text = ""; curId = ""; want = ""; moved = false; spot = -1; at = 0; list.contentY = list.originY; Qt.callLater(first) }
+  onTabChanged: { naming = false; find.text = ""; name.text = ""; curId = ""; want = ""; moved = false; spot = -1; at = 0; list.contentY = list.originY; Qt.callLater(first) }
   // темы, шрифты и профили — сразу на выбранном
   function first() {
     if (["colors", "fonts", "profiles"].indexOf(tab) !== -1) { var i = rows.findIndex(r => r.k === "radio" && r.on); if (i >= 0) { stand(i); return } }
@@ -132,7 +132,7 @@ SkinWindow {
     for (var j = Math.min(at, rows.length - 1); j < rows.length; j++) if (stands(j)) { var lead = !rows.slice(0, j).some((r, n) => stands(n)); stand(j); if (lead) Qt.callLater(list.positionViewAtBeginning); return }
     for (j = rows.length - 1; j >= 0; j--) if (stands(j)) { stand(j); return }
   }
-  function stands(i) { var r = rows[i]; return !!r && r.k !== "head" && r.k !== "info" }
+  function stands(i) { var r = rows[i]; return !!r && r.k !== "head" && (r.k !== "info" || !!r.read) }
   W.NdSnd { id: snd; wanted: StoreShared.values["w.ndSounds"] !== false }
   function stand(i) { if (!rows[i]) return; if (i !== at) snd.play("tick"); at = i; curId = rows[i].id || ""; spot = -1; list.positionViewAtIndex(i > 0 && rows[i - 1].k === "head" ? i - 1 : i, ListView.Contain); list.positionViewAtIndex(i, ListView.Contain) }
   function move(d) {
@@ -140,7 +140,7 @@ SkinWindow {
     var i = at, last = at, s = d < 0 ? -1 : 1
     for (var left = Math.abs(d); left > 0;) { i += s; if (i < 0 || i >= rows.length) break; if (stands(i)) { last = i; left-- } }
     stand(last)
-    if (last === rows.findIndex(r => r.k !== "head" && r.k !== "info")) list.positionViewAtBeginning()
+    if (last === rows.findIndex((r, n) => stands(n))) list.positionViewAtBeginning()
   }
 
   // ── действия ──
@@ -203,7 +203,7 @@ SkinWindow {
     else if (c === "[") step(-1)
     else if (c === "]") step(1)
     else if (c === "r") restore(cur)
-    else if (c === "/") { go("fonts"); Qt.callLater(search) }
+    else if (c === "/") { if (tab !== "keys") go("fonts"); Qt.callLater(search) }
     else if (/^[1-9]$/.test(c)) { if (tabs[Number(c) - 1]) go(tabs[Number(c) - 1]) }
     else return false
     return true
@@ -254,19 +254,20 @@ SkinWindow {
 
     // справа: название раздела и строки
     Tag { x: w.u(290); y: w.u(28); text: w.tr(SheetCore.title(w.tab)).toUpperCase(); color: pl.accent; font.letterSpacing: w.u(3.4) }
-    // шрифты: поиск по списку
+    // шрифты: поиск ставит выбор на подходящий; клавиши: оставляет только подходящие
     Item {
-      visible: w.tab === "fonts"
+      visible: w.tab === "fonts" || w.tab === "keys"
       x: w.u(700); y: w.u(22); width: w.u(245); height: w.u(26)
       Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: find.activeFocus ? pl.accent : pl.line }
       TextInput {
         id: find
         anchors.fill: parent; verticalAlignment: TextInput.AlignVCenter; clip: true
         color: pl.ink; selectionColor: pl.accent; font { family: pl.font; pixelSize: w.fs(13) }
-        onTextEdited: { var q = text.trim().toLowerCase(), i = q ? w.rows.findIndex(r => r.k === "radio" && r.t.toLowerCase().indexOf(q) !== -1) : -1; if (i >= 0) w.stand(i) }
+        onTextEdited: { if (w.tab === "keys") { SysShared.needle = text; w.at = 0; w.curId = ""; Qt.callLater(w.first); return } var q = text.trim().toLowerCase(), i = q ? w.rows.findIndex(r => r.k === "radio" && r.t.toLowerCase().indexOf(q) !== -1) : -1; if (i >= 0) w.stand(i) }
         Keys.onPressed: e => {
           if ([Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Up, Qt.Key_Down, Qt.Key_Tab].indexOf(e.key) === -1) return
           w.keyItem.forceActiveFocus(); e.accepted = true
+          if (w.tab === "keys") { if (e.key === Qt.Key_Escape) { text = ""; SysShared.needle = "" } else if (e.key === Qt.Key_Down) w.move(1); return }
           if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) w.press(w.cur)
         }
       }
@@ -287,7 +288,7 @@ SkinWindow {
         id: line
         required property int index
         readonly property var r: w.rows[index] || ({ k: "info", t: "" })
-        readonly property bool on: index === w.at && r.k !== "info" && r.k !== "head"
+        readonly property bool on: index === w.at && w.stands(index)
         readonly property Item anchor: value
         width: list.width - Math.round(w.u(10))
         height: Math.round(w.u(r.k === "head" ? (index ? 44 : 30) : r.hint ? 62 : w.sys && r.k === "info" ? 32 : r.k === "radio" || w.sys ? 40 : 48))
@@ -298,7 +299,7 @@ SkinWindow {
         Rectangle { visible: !!line.r.own; x: w.u(6 + line.inset); y: Math.round(label.y + label.height / 2 - height / 2); width: Math.round(w.u(4)); height: width; color: pl.accent }
         MouseArea {
           anchors.fill: parent
-          enabled: line.r.k !== "head" && line.r.k !== "info"
+          enabled: w.stands(line.index)
           acceptedButtons: Qt.LeftButton | Qt.RightButton
           onClicked: m => { w.at = line.index; w.moved = true; w.curId = line.r.id || ""; w.spot = -1; if (m.button === Qt.RightButton) { if (line.r.open) line.r.open(); else w.restore(line.r) } else if (["toggle", "radio", "act", "name", "text", "link", "secret"].indexOf(line.r.k) !== -1) w.press(line.r) }
         }
@@ -307,7 +308,7 @@ SkinWindow {
           visible: line.r.k !== "head"
           x: w.u(18 + line.inset); width: Math.min(implicitWidth, value.x - x - w.u(14))
           y: line.r.hint ? w.u(20) - height / 2 : (line.height - height) / 2
-          text: line.r.t; color: line.r.k === "info" ? pl.sub : pl.ink
+          text: line.r.t; color: line.r.k === "info" && !(line.r.read && line.on) ? pl.sub : pl.ink
         }
         Say { visible: !!line.r.hint; x: w.u(18); width: value.x - x - w.u(14); y: w.u(41) - height / 2; text: line.r.hint || ""; color: pl.faint; font.pixelSize: w.fs(11.5) }
 
@@ -353,7 +354,7 @@ SkinWindow {
           }
         }
         // значение словами: у сведений — просто, у сети и устройства — с меткой подключения и стрелкой «есть ещё»
-        Component { id: told; Say { text: line.r.val || ""; width: Math.min(implicitWidth, w.u(420)); color: pl.sub; font.pixelSize: w.fs(13) } }
+        Component { id: told; Say { text: line.r.val || ""; width: Math.min(implicitWidth, w.u(420)); color: line.r.read ? pl.ink : pl.sub; font.pixelSize: w.fs(13) } }
         Component {
           id: tied
           Row {

@@ -12,7 +12,7 @@ import Quickshell.Wayland
 Scope {
   id: root
   required property var host
-  readonly property var streams: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio)
+  readonly property var streams: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio && n.name !== "omarchy-sound")
   PwObjectTracker { objects: root.streams }
   function prop(n, k) { return String((n.properties || {})[k] || "") }
 

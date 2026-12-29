@@ -12,8 +12,10 @@ Item {
   readonly property var pal: cross.pal
   readonly property var st: cross.st
   // звенья обработки звука (filter-chain) имени программы не имеют: их громкость трогать незачем
-  readonly property var streams: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio && n.ready && (n.properties || {})["application.name"])
-  PwObjectTracker { objects: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio) }
+  readonly property var streams: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio && n.ready && (n.properties || {})["application.name"] && !brief(n))
+  // звуки интерфейса живут долю секунды: столбец появлялся бы и пропадал на каждое нажатие, а соседи — прыгали
+  function brief(n) { return n.name === "omarchy-sound" || /^(notification|event)$/i.test(String((n.properties || {})["media.role"] || "")) }
+  PwObjectTracker { objects: Pipewire.nodes.values.filter(n => n && n.isStream && n.isSink && n.audio && n.name !== "omarchy-sound") }
   property int lead: 0
   readonly property int fit: 3
   onStreamsChanged: lead = Math.max(0, Math.min(lead, streams.length - fit))
