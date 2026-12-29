@@ -8,8 +8,8 @@ return function(on)
 	end
 	if on and not NodesVeil.was and hl.get_config("decoration.blur.enabled") == false then
 		NodesVeil.was = {}
-		for _, k in ipairs({ "enabled", "size", "passes", "noise" }) do NodesVeil.was[k] = hl.get_config("decoration.blur." .. k) end
-		hl.config({ decoration = { blur = { enabled = true, size = 5, passes = 2, noise = 0 } } })
+		for _, k in ipairs({ "enabled", "size", "passes", "noise", "brightness", "contrast" }) do NodesVeil.was[k] = hl.get_config("decoration.blur." .. k) end
+		hl.config({ decoration = { blur = { enabled = true, size = 5, passes = 2, noise = 0, brightness = 1, contrast = 1 } } })
 	elseif not on and NodesVeil.was then
 		hl.config({ decoration = { blur = NodesVeil.was } })
 		NodesVeil.was = nil

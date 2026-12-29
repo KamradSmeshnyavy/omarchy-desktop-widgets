@@ -243,15 +243,16 @@ end
 function N.over() send("over " .. (under() and 1 or 0)) end -- туда ли бросили файлы из «чёрной дыры»
 
 -- ── центр (NdCross.qml) ──
--- Размытие у райса выключено (окна непрозрачные); под центром оно включается и потом возвращается прежним
+-- Размытие у райса выключено (окна непрозрачные); под центром оно включается и потом возвращается прежним.
+-- brightness = 1: своё потемнение размытия включалось и пропадало одним кадром, притемняет только центр
 function N.veil(on, who) -- размытие нужно, пока открыт кто-то из них: центр (без имени) или меню
 	N.wants = N.wants or {}
 	N.wants[who or "cross"] = on or nil
 	on = next(N.wants) ~= nil
 	if on and not N.veiled then
 		N.veiled = {}
-		for _, k in ipairs({ "enabled", "size", "passes", "noise" }) do N.veiled[k] = hl.get_config("decoration.blur." .. k) end
-		hl.config({ decoration = { blur = { enabled = true, size = 5, passes = 2, noise = 0 } } })
+		for _, k in ipairs({ "enabled", "size", "passes", "noise", "brightness", "contrast" }) do N.veiled[k] = hl.get_config("decoration.blur." .. k) end
+		hl.config({ decoration = { blur = { enabled = true, size = 5, passes = 2, noise = 0, brightness = 1, contrast = 1 } } })
 	elseif not on and N.veiled then
 		hl.config({ decoration = { blur = N.veiled } })
 		N.veiled = nil

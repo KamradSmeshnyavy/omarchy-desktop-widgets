@@ -89,6 +89,7 @@ Item {
   Process { id: calc; stdout: StdioCollector { onStreamFinished: if (root.sum) root.answer = text.trim().split("\n")[0].slice(0, 200) } }
   // режимы, которые живут не здесь
   function hand() {
+    if (cross.under) { cross.late(); return }   // меню уже на экране, а клавиша ещё пришла сюда
     var c = query.charAt(0), rest = query.slice(1)
     if (c === ";") cross.turn("clip", rest)
     else if (c === "@") cross.overview(rest)

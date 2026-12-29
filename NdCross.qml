@@ -49,7 +49,7 @@ Scope {
   // ── открыть и закрыть ──
   function show() {
     if (!open && !pulling) screen = host.focusedScreen
-    if (!open) { byMouse = false; focusId = "clock"; all = false; side = ""; page = "clock"; from = "" }
+    if (!open) { byMouse = false; focusId = "clock"; all = false; side = ""; page = "clock"; from = ""; under = false; bare = false }
     if (!open) snd.play("menu")
     open = true
   }
@@ -59,17 +59,21 @@ Scope {
   function shutMenus() { for (var n in parts) if (parts[n] && parts[n].closeMenu) parts[n].closeMenu() }
 
   // ── передача в меню Omarchy («>», «?», «!», «/» в лаунчере) ──
-  // Меню — другое окно. Центр остаётся на экране, пока оно не появится, и гаснет только тогда: у Nodes поле меню стоит на
-  // месте поля лаунчера (NdView: from = "centre"), поэтому центр пропадает сразу, а строки выезжают уже из меню.
+  // Меню — другое окно, и поле у него стоит на месте поля лаунчера (NdView: from = "centre"). Притемнение и размытие всё это
+  // время держит центр (under): две тени разом гасили стол, а смена одной на другую мигала. Меню рисует только своё
+  // дерево; «nd menu in» — оно на экране, наше поле под ним можно убрать (bare), «nd menu out» — оно гаснет, гаснем вместе.
+  // У остальных райсов вид меню свой: центр просто гаснет, когда оно появилось.
   property bool handing: false
-  property bool cut: false          // погаснуть без анимации
+  property bool under: false
+  property bool bare: false
+  Timer { id: strip; interval: 1; onTriggered: root.bare = root.under }
   property string sent: ""          // что уже отдано меню, skip — сколько знаков строки поиска туда не входит
   property int skip: 0
   function toMenu(filter, drop) {
     if (handing) return
     var settled = !byMouse
     handing = true; skip = drop; byMouse = false; focusId = "page"
-    wait.interval = !settled ? 200 : paper && paper.rising ? 45 : 1      // поле доезжает, панели возвращаются из-под курсора
+    wait.interval = !settled ? 200 : paper && paper.rising ? 70 : 1      // поле доезжает, панели возвращаются из-под курсора
     wait.restart(); lost.restart()
   }
   function typed() { return paper && paper.query !== undefined ? paper.query.slice(skip) : "" }
@@ -78,16 +82,26 @@ Scope {
     onTriggered: if (root.handing) {
       root.sent = root.typed()
       var p = { menu: "root", filter: root.sent }
-      if (root.ndRice) { p.from = "centre"; p.wash = veil.a }
+      if (root.ndRice) p.from = "centre"
       Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.menu", JSON.stringify(p)])
     }
   }
   Timer { id: lost; interval: 1500; onTriggered: if (root.handing) root.close() }
-  function menuCame() {
-    var more = typed()                // допечатанное, пока меню открывалось
+  function late() {                   // допечатанное, пока меню открывалось и забирало клавиатуру
+    var more = typed()
     if (more.length > sent.length && more.indexOf(sent) === 0) Quickshell.execDetached(["omarchy-shell", "shell", "call", "omarchy.menu", "more", more.slice(sent.length)])
+    sent = more
+  }
+  function menuCame() {
+    late()
     handing = false
-    cut = ndRice; open = false; cut = false
+    if (ndRice) under = true
+    else open = false
+  }
+  function menuEvent(what) {
+    if (!under) return
+    if (what === "in") strip.restart()
+    else if (what === "out") close()
   }
   // меню выключения: у Nodes — страница центра, у остальных — своё
   function leave() { if (host.value("powerStyle") === "nodes") turn("power"); else { close(); Quickshell.execDetached(["omarchy-shell", "widgets", "openPower"]) } }
@@ -120,6 +134,11 @@ Scope {
   readonly property string upPage: open ? page : ""
   onUpPageChanged: host.ndSync(upPage)
   function command(what) {
+    if (under && open) {               // клавиша центра, пока открыто меню: закрыть его, и мы погаснем вместе с ним
+      Quickshell.execDetached(["omarchy-shell", "shell", "hide", "omarchy.menu"])
+      if (what === "" || what === "toggle" || what === "close") return
+      under = false; bare = false
+    }
     if (what === "timer" && host.ndTimer && host.ndTimer.ringing) { host.ndTimer.stop(); return }
     if (what === "close") close()
     else if (papers[what]) { if (open && page === what) close(); else turn(what, "") }
@@ -132,10 +151,12 @@ Scope {
   Connections {
     target: Hyprland
     function onRawEvent(e) {
-      if (e.name === "workspacev2") { if (root.open) root.close(); return }
+      if (e.name === "workspacev2") { if (root.open && !root.under) root.close(); return }
+      if (e.name === "closelayer") { if (root.under && e.data === "omarchy-menu") root.menuEvent("out"); return }
       if (e.name === "openlayer") { if (root.handing && e.data === "omarchy-menu") root.menuCame(); return }
       if (e.name !== "custom") return
-      if (e.data.indexOf("nd cross") === 0) root.command(e.data.slice(9).trim())
+      if (e.data.indexOf("nd menu ") === 0) root.menuEvent(e.data.slice(8).trim())
+      else if (e.data.indexOf("nd cross") === 0) root.command(e.data.slice(9).trim())
       else if (e.data.indexOf("nd pull ") === 0) root.pull(e.data.split(" ").slice(2))
     }
   }
@@ -191,7 +212,7 @@ Scope {
     }
   }
   property real shown: pulling ? pullK : open ? 1 : 0
-  Behavior on shown { enabled: !root.gliding && !root.cut; NumberAnimation { duration: root.open ? 130 : 110; easing.type: Easing.OutQuad } }
+  Behavior on shown { enabled: !root.gliding; NumberAnimation { duration: root.open ? 130 : 110; easing.type: Easing.OutQuad } }
   function wants(name) { return open && face_ && (all || side === name) }
 
   // ── фокус ──
@@ -296,7 +317,7 @@ Scope {
     visible: root.up
     WlrLayershell.namespace: "omarchy-nodes-cross"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.open && !root.under ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // притушить стол до ndPal.dim: сила — настройка «Dim», цвет подобран так, чтобы ровный фон стал ровно им
     Rectangle {
@@ -394,7 +415,7 @@ Scope {
         Rotation { axis { x: 1; y: 0; z: 0 } angle: group.rx },
         Rotation { axis { x: 0; y: 1; z: 0 } angle: group.ry }
       ]
-      opacity: root.shown
+      opacity: root.bare ? 0 : root.shown
 
       component Side: Item {
         id: part
