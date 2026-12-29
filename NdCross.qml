@@ -73,7 +73,7 @@ Scope {
     if (handing) return
     var settled = !byMouse
     handing = true; skip = drop; byMouse = false; focusId = "page"
-    wait.interval = !settled ? 200 : paper && paper.rising ? 70 : 1      // поле доезжает, панели возвращаются из-под курсора
+    wait.interval = !settled ? 200 : paper && paper.rising ? 25 : 1      // поле доезжает (остальное займёт открытие меню), панели возвращаются из-под курсора
     wait.restart(); lost.restart()
   }
   function typed() { return paper && paper.query !== undefined ? paper.query.slice(skip) : "" }
@@ -99,6 +99,7 @@ Scope {
     else open = false
   }
   function menuEvent(what) {
+    if (what === "in" && handing && ndRice) menuCame()      // окно меню бывает готово заранее (NdView.warm), и openlayer не придёт
     if (!under) return
     if (what === "in") strip.restart()
     else if (what === "out") close()
